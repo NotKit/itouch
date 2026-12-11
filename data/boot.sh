@@ -4,7 +4,7 @@
 cd "$(dirname "$0")"
 H=$(pwd)
 R=$H/root
-pids() { for p in $(pgrep -x ikernel; pgrep -u "$(id -u)" -f "^$H/ikernel" ); do echo $p; done | sort -u; }
+pids() { for p in $(pgrep -x ikernel; pgrep -u "$(id -u)" -f "^$H/ikernel"; pgrep -u "$(id -u)" -f "^gpu/bin/gpu-host"); do echo $p; done | sort -u; }
 stop() {
   systemctl --user stop ios-ikernel.scope 2>/dev/null
   pids | xargs -r kill -9
@@ -31,10 +31,15 @@ if [ -n "$Z" ] && [ -f "$R/usr/share/zoneinfo.default/$Z" ]; then
   ln -sfn "/var/db/timezone/zoneinfo/$Z" "$R/private/var/db/timezone/localtime"
 fi
 
+# The Metal driver iOS loads for the GPU's accelerator (iDroid's bundle).
+if [ -d assets/reims-graphics.bundle ]; then
+  rm -rf "$R/System/Library/Extensions/reims-graphics.bundle"
+  cp -r assets/reims-graphics.bundle "$R/System/Library/Extensions/"
+fi
+
 # In a scope of its own with a memory ceiling: past it iOS's daemons get killed and
 # restarted by launchd, instead of the whole phone freezing.
-CAP="systemd-run --user --scope --collect --unit=ios-ikernel -p MemoryHigh=${IOS_MEM_HIGH:-2G} -p MemoryMax=${IOS_MEM_MAX:-3G} -p MemorySwapMax=${IOS_SWAP_MAX:-1500M}"
+CAP="systemd-run --user --scope --collect --unit=ios-ikernel -p MemoryHigh=${IOS_MEM_HIGH:-2500M} -p MemoryMax=${IOS_MEM_MAX:-3500M} -p MemorySwapMax=${IOS_SWAP_MAX:-1500M}"
 systemctl --user is-system-running >/dev/null 2>&1 || [ $? -eq 1 ] || CAP=
-$CAP setsid "$H/ikernel" --root "$R" --guest-env CA_DISABLE_ASYNCHRONOUS=1 "$@" /sbin/launchd \
-  > ikernel.log 2>&1 < /dev/null &
+IKERNEL_ARGS="$*" $CAP setsid "$H/ios-run.sh" > ikernel.log 2>&1 < /dev/null &
 echo "booting, pid $!"

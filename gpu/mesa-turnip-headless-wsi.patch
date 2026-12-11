@@ -1,0 +1,27 @@
+diff --git a/src/freedreno/vulkan/meson.build b/src/freedreno/vulkan/meson.build
+index 2b5eafe..16f434d 100644
+--- a/src/freedreno/vulkan/meson.build
++++ b/src/freedreno/vulkan/meson.build
+@@ -103,7 +103,7 @@ tu_link_with = []
+ tu_deps = []
+ tu_flags = [sse2_args]
+ 
+-tu_wsi = false
++tu_wsi = host_machine.system() == 'linux'  # headless WSI
+ 
+ if with_platform_x11
+   tu_deps += dep_xcb_dri3
+diff --git a/src/freedreno/vulkan/tu_wsi.h b/src/freedreno/vulkan/tu_wsi.h
+index db9de56..489559b 100644
+--- a/src/freedreno/vulkan/tu_wsi.h
++++ b/src/freedreno/vulkan/tu_wsi.h
+@@ -15,7 +15,8 @@
+ #if defined(VK_USE_PLATFORM_WAYLAND_KHR) || \
+     defined(VK_USE_PLATFORM_XCB_KHR) || \
+     defined(VK_USE_PLATFORM_XLIB_KHR) || \
+-    defined(VK_USE_PLATFORM_DISPLAY_KHR)
++    defined(VK_USE_PLATFORM_DISPLAY_KHR) || \
++    defined(__linux__) /* headless WSI: a host with no window system */
+ #define TU_USE_WSI_PLATFORM
+ #endif
+ 
