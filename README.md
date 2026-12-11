@@ -1,21 +1,83 @@
-# ikpanel
+# iTouch
 
-A Lomiri app that shows iOS running under iDroid's `ikernel` on the same Ubuntu Touch phone.
-It is a client of ikernel's panel link (frames in, touches and keys out, `127.0.0.1:27042`)
-and audio link (`:27043`, played through PulseAudio). It can start and stop the system with
-`~/idroid/boot.sh` (`$IKPANEL_BOOT`).
+iOS on an Ubuntu Touch phone, with iDroid's `ikernel` ([tiann/iDroid](https://github.com/tiann/iDroid)):
+every iOS process is a Linux process, without an emulator and without Waydroid. iTouch is the
+app around it, a click package. It has iDroid's setup guide (checks, device choice, the firmware
+from Apple's servers, `fwprep`), a full-screen window onto iOS (`ikpanel`: touch, keys, sound,
+zero-copy GPU frames) and the settings.
 
-Hold three fingers on the screen for the menu (restart, stop iOS, close the window).
+Hold three fingers on the screen for the menu (restart, stop, settings, close the window).
 
-## Build (arm64, Qt 5.15)
+## Install (testers)
 
-    cmake -S . -B build -DCMAKE_BUILD_TYPE=Release && cmake --build build
+Take `itouch-arm64-click` from a run of the `click` workflow (Actions tab), unzip it, copy the
+`.click` to the phone and install it:
 
-## Install on the phone
+    pkcon install-local --allow-untrusted itouch.thekit_*_arm64.click
 
-    ~/ikpanel/{ikpanel,ikpanel.sh,ikpanel.png}
-    ~/.local/share/applications/ikpanel.desktop   (data/ikpanel.desktop)
-    ~/idroid/boot.sh                             (data/boot.sh)
+The guide checks the phone and then downloads the firmware: ~10.8 GB for the iPhone build, with
+~34 GB free (each image is deleted once unpacked). Unpacking takes about ten minutes, and the
+first boot several more.
 
-`data/ipswget.py` fetches the firmware's members from Apple by HTTP range; `fwprep install`
-(iDroid's tools/fwprep, built for linux/arm64) makes the root in `~/idroid/root`.
+Requirements: arm64 with LSE atomics, Linux 5.13+ (5.10 without pointer authentication), 8 GB
+of RAM recommended. iOS draws on the GPU only with an Adreno (`/dev/kgsl-3d0`, Turnip);
+otherwise it draws on the processor, slowly. Tested on a OnePlus 11 (UT 26.04).
+
+### AppArmor: unconfined
+
+`ikernel` traps iOS's system calls with seccomp, maps memfd arenas, drives `/dev/kgsl-3d0`, and
+runs iOS in a `systemd-run --user` scope with a memory cap, so that iOS outlives the window. None
+of this fits a confined profile, so the click uses the `unconfined` template. The OpenStore's
+review rejects that (`clickable build --skip-review`), so testers install the click by hand as
+above.
+
+## What runs
+
+| Piece | From | Where in the click |
+|---|---|---|
+| `ikernel` | iDroid at the commit in `gpu/sources.sh`, with `gpu/patches/ikernel-dns-socket.patch`, built with NDK r29 (a static binary) | `bin/` |
+| `fwprep` | iDroid `tools/fwprep`, with `FWPREP_DROP_IMAGES` (`gpu/patches/idroid.patch`), static | `bin/` |
+| `gpu-host`, `reims-vgpu-compile`, `libreims_vgpu.so` | iDroid's `gpu/host` and reims-vgpu, with `gpu/patches/{idroid,reims-vgpu}.patch` | `lib/itouch/gpu/` |
+| `libvulkan_freedreno.so` | Mesa Turnip (KGSL), with headless WSI (`gpu/patches/mesa.patch`) | `lib/itouch/gpu/lib/` |
+| `libvulkan.so.1` | the Khronos loader from Ubuntu 24.04 (UT's own is libhybris') | `lib/itouch/gpu/lib/` |
+| `VK_LAYER_UT_ikdisplay` | `gpu/display-layer`: gpu-host's swapchain over ikpanel's gralloc buffers | `lib/itouch/gpu/layer/` |
+| `ikbattery` | `helpers/`: sysfs to ikernel's battery link | `bin/` |
+| `ikdnsproxyd` | `helpers/`: netd's DNS protocol, answered by UT's resolver (`--dns-socket`) | `bin/` |
+| audio driver, iDroid's daemons, `reims-graphics.bundle` | iDroid v0.4's APK (Apple-toolchain builds, `gpu/fetch-idroid.sh`) | `share/itouch/assets/` |
+| `boot.sh`, `ios-run.sh` | `data/` | `share/itouch/` |
+
+Everything iTouch writes goes to `~/.local/share/itouch.thekit`. That covers `root/`, `firmware/`,
+the logs (`ikpanel.log`, `ikernel.log`, `gpu-host.log`, `fwprep.log`, `dns.log`) and the settings
+files (`no-gpu`, `no-zero-copy`, `device`).
+
+The scripts also run from a plain directory (the older `~/idroid` layout), with everything
+beside them, when `ITOUCH_APP` is unset.
+
+## Licenses
+
+iTouch is GPL-3.0-or-later (`LICENSE`). Bundled:
+
+- iDroid (ikernel, fwprep, gpu-host, its guest assets): GPL-3.0-or-later. Their source is iDroid's
+  repository at the pinned commit plus `gpu/patches`.
+- reims-vgpu and metal2vulkan: GPL-2.0-or-later OR LGPL-3.0-or-later.
+- Mesa (Turnip): MIT. Vulkan-Loader: Apache-2.0.
+
+The iOS firmware is Apple's and is not part of the click. The app downloads it from Apple's
+servers to the phone, as iDroid's Android app does.
+
+## Build
+
+CI: `.github/workflows/click.yml`. Locally (x86_64 host with `aarch64-linux-gnu-g++`, rustup, Go
+1.26, meson >= 1.7, ninja, the NDK r29, clickable):
+
+    gpu/sources.sh ../iDroid-src                 # iDroid + GPU sources at their commits, patched
+    ANDROID_NDK=... gpu/build.sh ../iDroid-src prebuilt
+    gpu/fetch-idroid.sh prebuilt
+    clickable build --arch arm64 --skip-review
+
+Patches against the pinned upstreams are in `gpu/patches/`. Rebuild them from a working tree
+with `git diff --full-index`. For reims-vgpu, diff on top of iDroid's own
+`gpu/patches/reims-vgpu.patch`.
+
+Checks off the phone: `ITOUCH_SCREENSHOT=out.png IKPANEL_WINDOWED=1 QT_QPA_PLATFORM=offscreen
+QT_QUICK_BACKEND=software build/ikpanel` saves the window after 3 s.

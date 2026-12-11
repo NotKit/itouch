@@ -2,7 +2,8 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Copyright (C) 2026 TheKit <thekit@disroot.org>
 #
-# Builds what iTouch runs beside ikernel, for arm64 glibc (Ubuntu Touch): fwprep (static),
+# Builds what iTouch runs, for arm64: ikernel (iDroid's, with the Android NDK: a static
+# binary, which runs as is on Ubuntu Touch), and for glibc: fwprep (static),
 # reims-vgpu with its compile helper (Rust, --features vulkan,linux-headless), gpu-host, and
 # Mesa's Turnip on KGSL with headless WSI. CI and local builds both run this.
 #
@@ -13,7 +14,8 @@
 # On an x86_64 host it cross-compiles with aarch64-linux-gnu-{gcc,g++}; arm64 zlib for Mesa
 # comes from the system's arm64 pkg-config dir, or from ZLIB_SYSROOT (include/, lib/,
 # lib/pkgconfig/zlib.pc). Needs rustup, go, meson >= 1.7, ninja, python3-mako, python3-yaml.
-# ONLY=fwprep|rust|gpu-host|mesa builds one part.
+# ANDROID_NDK: NDK r29 (29.0.14206865), for ikernel. ONLY=ikernel|fwprep|rust|gpu-host|mesa
+# builds one part.
 set -eu
 IDROID=$(cd "${1:?iDroid checkout}" && pwd)
 mkdir -p "${2:?output dir}"
@@ -31,6 +33,17 @@ else
   export AR_aarch64_unknown_linux_gnu=aarch64-linux-gnu-ar
 fi
 mkdir -p "$OUT/bin" "$OUT/gpu/bin" "$OUT/gpu/lib" "$OUT/gpu/include"
+
+if want ikernel; then
+  # iDroid's scripts/build.sh, ikernel alone.
+  NDK=${ANDROID_NDK:?the Android NDK r29, for ikernel}
+  cmake -S "$IDROID" -B "$OUT/.ikernel" -G Ninja -DCMAKE_BUILD_TYPE=RelWithDebInfo \
+    -DCMAKE_TOOLCHAIN_FILE="$NDK/build/cmake/android.toolchain.cmake" \
+    -DANDROID_ABI=arm64-v8a -DANDROID_PLATFORM=android-33 >/dev/null
+  cmake --build "$OUT/.ikernel" --target ikernel
+  install -m 755 "$OUT/.ikernel/ikernel" "$OUT/bin/ikernel"
+  "$NDK"/toolchains/llvm/prebuilt/*/bin/llvm-strip "$OUT/bin/ikernel"
+fi
 
 if want fwprep; then
   # Static, with lzfse through cgo; FWPREP_DROP_IMAGES is gpu/patches/idroid.patch's.

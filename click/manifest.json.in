@@ -1,0 +1,15 @@
+{
+    "name": "itouch.thekit",
+    "description": "iOS on this phone with iDroid's ikernel",
+    "architecture": "@CLICK_ARCH@",
+    "title": "iTouch",
+    "hooks": {
+        "itouch": {
+            "apparmor": "itouch.apparmor",
+            "desktop": "itouch.desktop"
+        }
+    },
+    "version": "@PROJECT_VERSION@",
+    "maintainer": "TheKit <thekit@disroot.org>",
+    "framework": "@CLICK_FRAMEWORK@"
+}

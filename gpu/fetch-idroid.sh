@@ -2,9 +2,9 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Copyright (C) 2026 TheKit <thekit@disroot.org>
 #
-# Takes from iDroid's release APK what cannot be built off a Mac: ikernel (a static arm64
-# binary, run as is on Ubuntu Touch) and the guest's pieces (the audio driver, iDroid's
-# daemons, the Metal bundle iOS loads for the GPU; Apple-toolchain builds, ad-hoc signed).
+# Takes from iDroid's release APK what cannot be built off a Mac: the guest's pieces (the
+# audio driver, iDroid's daemons, the Metal bundle iOS loads for the GPU; Apple-toolchain
+# builds, ad-hoc signed). ikernel is built (gpu/build.sh); FETCH_IKERNEL=1 takes the APK's.
 # The reims-graphics bundle speaks wire version 3, which the reims-vgpu commit in
 # gpu/sources.sh matches.
 #
@@ -22,9 +22,9 @@ X=$(mktemp -d)
 trap 'rm -rf "$X"' EXIT
 unzip -q "$APK" 'lib/arm64-v8a/libikernel.so' 'assets/audio/*' 'assets/daemons/*' 'assets/gpu/*' -d "$X"
 mkdir -p "$OUT/bin" "$OUT/assets"
-install -m 755 "$X/lib/arm64-v8a/libikernel.so" "$OUT/bin/ikernel"
+[ -n "${FETCH_IKERNEL:-}" ] && install -m 755 "$X/lib/arm64-v8a/libikernel.so" "$OUT/bin/ikernel"
 rm -rf "$OUT/assets/audio" "$OUT/assets/daemons" "$OUT/assets/reims-graphics.bundle"
 cp -r "$X/assets/audio" "$X/assets/daemons" "$OUT/assets/"
 cp -r "$X/assets/gpu/reims-graphics.bundle" "$OUT/assets/"
 chmod 755 "$OUT"/assets/daemons/*
-echo "iDroid $VERSION's ikernel and guest assets in $OUT"
+echo "iDroid $VERSION's guest assets in $OUT"

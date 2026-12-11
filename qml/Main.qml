@@ -7,69 +7,90 @@ Rectangle {
     id: root
     color: "black"
     width: 390; height: 844
+    // Sizes in units of a 400-wide portrait screen.
+    readonly property real u: Math.max(1, Math.min(width, height) / 400)
 
-    Panel {
-        id: panel
+    // No system yet: the guide; the panel once there is one.
+    readonly property bool guide: !setup.hasSystem || install.phase === "running"
+
+    SetupGuide {
         anchors.fill: parent
-        focus: true
-        visible: ios.connected
-        onMenuRequested: menu.visible = true
+        visible: root.guide
+        u: root.u
     }
 
-    // iOS turned its panel off (no lock screen, so this is only the idle dim): a tap wakes it.
-    MouseArea {
+    Item {
         anchors.fill: parent
-        visible: ios.connected && !ios.panelOn
-        onClicked: panel.pressSide()
-    }
+        visible: !root.guide
 
-    component Btn: Rectangle {
-        property alias text: label.text
-        signal clicked
-        width: Math.min(root.width * 0.7, 520); height: 64; radius: 32
-        color: area.pressed ? "#3a3a3c" : "#2c2c2e"
-        anchors.horizontalCenter: parent.horizontalCenter
-        Text { id: label; anchors.centerIn: parent; color: "white"; font.pixelSize: 22 }
-        MouseArea { id: area; anchors.fill: parent; onClicked: parent.clicked() }
-    }
-
-    // Nothing to show yet: iOS is not running, or it is booting.
-    Column {
-        anchors.centerIn: parent
-        spacing: 24
-        visible: !ios.connected || !panel.hasFrame
-        Text {
-            anchors.horizontalCenter: parent.horizontalCenter
-            color: "white"; font.pixelSize: 26
-            text: ios.connected ? "Waiting for the first frame…"
-                : ios.starting ? "iOS is starting…" : "iOS is not running"
+        Panel {
+            id: panel
+            anchors.fill: parent
+            focus: !root.guide
+            visible: ios.connected
+            onMenuRequested: menu.visible = true
         }
-        Text {
-            anchors.horizontalCenter: parent.horizontalCenter
-            width: root.width * 0.8; wrapMode: Text.WordWrap; horizontalAlignment: Text.AlignHCenter
-            color: "#8e8e93"; font.pixelSize: 18
-            text: ios.starting || ios.connected
-                ? "A boot takes about a minute; the first one after a new firmware several."
-                : "Starts ikernel with the root in ~/idroid. Hold three fingers on the screen later for this menu."
-        }
-        Btn { text: "Start iOS"; visible: !ios.connected && !ios.starting; onClicked: ios.start() }
-        Btn { text: "Stop iOS"; visible: ios.connected || ios.starting; onClicked: ios.stop() }
-    }
 
-    // Three fingers held: the system's controls over a dimmed panel.
-    Rectangle {
-        id: menu
-        anchors.fill: parent
-        visible: false
-        color: "#c0000000"
-        MouseArea { anchors.fill: parent; onClicked: menu.visible = false }
+        // iOS turned its panel off (no lock screen, so this is only the idle dim): a tap wakes it.
+        MouseArea {
+            anchors.fill: parent
+            visible: ios.connected && !ios.panelOn
+            onClicked: panel.pressSide()
+        }
+
+        // Nothing to show yet: iOS is not running, or it is booting.
         Column {
             anchors.centerIn: parent
-            spacing: 20
-            Btn { text: "Back to iOS"; onClicked: menu.visible = false }
-            Btn { text: "Restart iOS"; onClicked: { menu.visible = false; ios.start() } }
-            Btn { text: "Stop iOS"; onClicked: { menu.visible = false; ios.stop() } }
-            Btn { text: "Close the window (iOS keeps running)"; onClicked: Qt.quit() }
+            spacing: 16 * root.u
+            visible: !ios.connected || !panel.hasFrame
+            Text {
+                anchors.horizontalCenter: parent.horizontalCenter
+                color: "white"; font.pixelSize: 20 * root.u
+                text: ios.connected ? qsTr("Waiting for the first frame…")
+                    : ios.starting ? qsTr("iOS is starting…") : qsTr("iOS is not running")
+            }
+            Text {
+                anchors.horizontalCenter: parent.horizontalCenter
+                width: root.width * 0.8; wrapMode: Text.WordWrap; horizontalAlignment: Text.AlignHCenter
+                color: "#8e8e93"; font.pixelSize: 14 * root.u
+                text: ios.starting || ios.connected
+                    ? qsTr("A boot takes about a minute; the first one after a new system several.")
+                    : qsTr("Hold three fingers on the screen later for the menu.")
+            }
+            Btn { u: root.u; text: qsTr("Start iOS"); visible: !ios.connected && !ios.starting; onClicked: ios.start() }
+            Btn { u: root.u; text: qsTr("Stop iOS"); visible: ios.connected || ios.starting; onClicked: ios.stop() }
+            Btn { u: root.u; text: qsTr("Settings"); onClicked: settings.visible = true }
         }
+
+        // Three fingers held: the system's controls over a dimmed panel.
+        Rectangle {
+            id: menu
+            anchors.fill: parent
+            visible: false
+            color: "#c0000000"
+            MouseArea { anchors.fill: parent; onClicked: menu.visible = false }
+            Column {
+                anchors.centerIn: parent
+                spacing: 14 * root.u
+                Btn { u: root.u; text: qsTr("Back to iOS"); onClicked: menu.visible = false }
+                Btn { u: root.u; text: qsTr("Restart iOS"); onClicked: { menu.visible = false; ios.start() } }
+                Btn { u: root.u; text: qsTr("Stop iOS"); onClicked: { menu.visible = false; ios.stop() } }
+                Btn { u: root.u; text: qsTr("Settings"); onClicked: { menu.visible = false; settings.visible = true } }
+                Btn { u: root.u; text: qsTr("Close the window (iOS keeps running)"); onClicked: Qt.quit() }
+            }
+        }
+    }
+
+    Settings {
+        id: settings
+        anchors.fill: parent
+        visible: false
+        u: root.u
+    }
+
+    // A new system: boot it.
+    Connections {
+        target: install
+        function onFinished() { setup.refresh(); ios.start() }
     }
 }

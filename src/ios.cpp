@@ -2,12 +2,14 @@
 // Copyright (C) 2026 TheKit <thekit@disroot.org>
 #include "ios.h"
 
-#include <QDir>
 #include <QProcess>
 
+#include "paths.h"
+
+// The click's boot.sh, or $IKPANEL_BOOT (a ~/idroid layout's, which needs no ITOUCH_*).
 static QString bootScript() {
   QString s = qEnvironmentVariable("IKPANEL_BOOT");
-  return s.isEmpty() ? QDir::homePath() + QStringLiteral("/idroid/boot.sh") : s;
+  return s.isEmpty() ? paths::bootScript() : s;
 }
 
 void Ios::setConnected(bool c) {
@@ -30,7 +32,21 @@ void Ios::setPanelOn(bool on) {
 
 void Ios::run(const QStringList& args) {
   // Detached: the system outlives this window (Lomiri may stop or close it).
-  QProcess::startDetached(QStringLiteral("/bin/sh"), QStringList{bootScript()} + args);
+  QProcess p;
+  p.setProgram(QStringLiteral("/bin/sh"));
+  p.setArguments(QStringList{bootScript()} + args);
+  QProcessEnvironment env = QProcessEnvironment::systemEnvironment();
+  if (!qEnvironmentVariableIsSet("IKPANEL_BOOT")) {
+    env.insert(QStringLiteral("ITOUCH_APP"), paths::app());
+    env.insert(QStringLiteral("ITOUCH_DATA"), paths::data());
+  }
+  // Not the app's: Lomiri's app environment is no business of iOS's processes.
+  env.remove(QStringLiteral("LD_LIBRARY_PATH"));
+  env.remove(QStringLiteral("QML2_IMPORT_PATH"));
+  p.setProcessEnvironment(env);
+  p.setStandardOutputFile(paths::data() + QStringLiteral("/boot.log"));
+  p.setStandardErrorFile(paths::data() + QStringLiteral("/boot.log"), QIODevice::Append);
+  p.startDetached();
 }
 
 void Ios::start() {

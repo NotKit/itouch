@@ -1,1 +1,4 @@
 build/
+build-click/
+prebuilt/
+.clickable/

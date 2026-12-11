@@ -3,8 +3,8 @@
 # Copyright (C) 2026 TheKit <thekit@disroot.org>
 #
 # Sets up what gpu/build.sh builds from: iDroid at the commit our patches are against, with
-# gpu/patches/idroid.patch (gpu-host without Android's display, fwprep FWPREP_DROP_IMAGES),
-# then iDroid's own scripts/gpu-sources.sh (reims-vgpu, metal2vulkan, mesa at their pinned
+# gpu/patches/idroid.patch (gpu-host without Android's display, fwprep FWPREP_DROP_IMAGES)
+# and ikernel-dns-socket.patch (ikernel --dns-socket: netd's protocol off /dev/socket), then iDroid's own scripts/gpu-sources.sh (reims-vgpu, metal2vulkan, mesa at their pinned
 # commits with iDroid's patches), then our reims-vgpu.patch (linux-headless window, the copy
 # notice on Linux) and mesa.patch (Turnip's headless WSI).
 #
@@ -29,6 +29,7 @@ apply() {  # DIR PATCH
   git -C "$1" apply --whitespace=nowarn "$2"
 }
 apply "$D" "$P/idroid.patch"
+apply "$D" "$P/ikernel-dns-socket.patch"
 bash "$D/scripts/gpu-sources.sh" >/dev/null || true  # it reports our changes on top as a mismatch
 for s in reims-vgpu metal2vulkan mesa; do
   [ -d "$D/work/src/$s/.git" ] || { echo "gpu-sources.sh did not fetch $s" >&2; exit 1; }

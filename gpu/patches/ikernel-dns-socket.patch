@@ -1,0 +1,53 @@
+diff --git a/kernel/bsd_net.cpp b/kernel/bsd_net.cpp
+index 0cbe7f2..73b61a0 100644
+--- a/kernel/bsd_net.cpp
++++ b/kernel/bsd_net.cpp
+@@ -25,6 +25,7 @@
+ #include "vm.h"
+ 
+ namespace idroid { extern char g_exe_path[1024]; }
++namespace idroid::trap { const char* g_dns_socket = "/dev/socket/dnsproxyd"; }
+ 
+ namespace idroid::trap {
+ namespace {
+@@ -453,7 +454,10 @@ Sys resolve4(const uint64_t* a) {
+   timeval tv{5, 0};
+   setsockopt(fd, SOL_SOCKET, SO_SNDTIMEO, &tv, sizeof tv);
+   setsockopt(fd, SOL_SOCKET, SO_RCVTIMEO, &tv, sizeof tv);
+-  sockaddr_un server{AF_UNIX, "/dev/socket/dnsproxyd"};
++  // Android's netd, or a server speaking its protocol elsewhere (--dns-socket).
++  sockaddr_un server{};
++  server.sun_family = AF_UNIX;
++  strncpy(server.sun_path, g_dns_socket, sizeof server.sun_path - 1);
+   char query[320];
+   int n = snprintf(query, sizeof query, "getaddrinfo %.*s ^ 0 2 1 6 0", int(a[5]), name) + 1;
+   char status[4];
+diff --git a/kernel/main.cpp b/kernel/main.cpp
+index fdbfe1a..59dda7d 100644
+--- a/kernel/main.cpp
++++ b/kernel/main.cpp
+@@ -29,6 +29,7 @@
+ #include "vm.h"
+ 
+ using namespace idroid;
++namespace idroid::trap { extern const char* g_dns_socket; }  // bsd_net.cpp
+ 
+ namespace idroid {
+ char g_exe_path[1024];
+@@ -40,7 +41,7 @@ void usage() {
+   fprintf(stderr,
+           "usage: ikernel --root DIR [--log trap,missing,load,vm,path] [-e KEY=VALUE]... "
+           "[--panel-port N] [--refresh HZ] [--gpu SOCKET | --gpu-record FILE] [--gpu-not PROGRAM]... "
+-          "[--scratch DIR] [--battery-socket PATH] "
++          "[--scratch DIR] [--battery-socket PATH] [--dns-socket PATH] "
+           "/guest/program [args...]\n");
+   exit(2);
+ }
+@@ -115,6 +116,7 @@ int main(int argc, char** argv) {
+     else if (!strcmp(argv[i], "--pid") && i + 1 < argc) first_pid = atoi(argv[++i]);
+     else if (!strcmp(argv[i], "--panel-port") && i + 1 < argc) hostlink::g_port = atoi(argv[++i]);
+     else if (!strcmp(argv[i], "--battery-socket") && i + 1 < argc) battery_socket = argv[++i];
++    else if (!strcmp(argv[i], "--dns-socket") && i + 1 < argc) trap::g_dns_socket = argv[++i];
+     else if (!strcmp(argv[i], "--refresh") && i + 1 < argc) {
+       // The panel's refresh rate. The framebuffer here reports no timing, so Core Animation
+       // takes its display's beat from its default (60 a second) or from this variable of its

@@ -1,0 +1,17 @@
+# iTouch: clickable build --arch arm64, with prebuilt/ from gpu/fetch-idroid.sh and gpu/build.sh
+# (CI: .github/workflows/click.yml).
+clickable_minimum_required: 8.0.0
+builder: cmake
+framework: ubuntu-touch-24.04-1.x
+restrict_arch: arm64
+build_args:
+- -DCLICK_MODE=ON
+- -DCLICK_ARCH=${ARCH}
+- -DCLICK_FRAMEWORK=${CLICK_FRAMEWORK}
+- -DITOUCH_PREBUILT=${ROOT}/prebuilt
+dependencies_target:
+- libpulse-dev
+- zlib1g-dev
+- libvulkan-dev
+- libegl-dev
+- libgles-dev

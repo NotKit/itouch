@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 TheKit <thekit@disroot.org>
 // What QML sees of the system: is the panel link up, and starting or stopping it
-// (the boot script beside the root, $IKPANEL_BOOT or ~/idroid/boot.sh).
+// (the click's share/itouch/boot.sh, or $IKPANEL_BOOT).
 #pragma once
 #include <QObject>
 

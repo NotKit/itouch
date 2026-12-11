@@ -1,0 +1,104 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Builds the iTouch click for arm64: ikernel (NDK), fwprep, the GPU stack (reims-vgpu, gpu-host,
+# Turnip) from the pinned sources in gpu/sources.sh with gpu/patches, iDroid's guest assets from
+# its v0.4 APK, then the app with clickable. The .click is the run's artifact.
+name: click
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  prebuilt:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Reuse the programs if nothing they are built from changed
+        id: cache
+        uses: actions/cache@v4
+        with:
+          path: prebuilt
+          key: prebuilt-${{ hashFiles('gpu/build.sh', 'gpu/sources.sh', 'gpu/fetch-idroid.sh', 'gpu/patches/**') }}
+
+      - name: Cross toolchain and arm64 libraries
+        if: steps.cache.outputs.cache-hit != 'true'
+        run: |
+          sudo dpkg --add-architecture arm64
+          # The runner's sources are amd64's archive; arm64 comes from ports.
+          sudo sed -i 's/^Types: deb$/Types: deb\nArchitectures: amd64/' /etc/apt/sources.list.d/ubuntu.sources
+          printf '%s\n' 'Types: deb' 'URIs: http://ports.ubuntu.com/ubuntu-ports' \
+            'Suites: noble noble-updates noble-security' 'Components: main universe' 'Architectures: arm64' \
+            | sudo tee /etc/apt/sources.list.d/arm64-ports.sources
+          sudo apt-get update -q
+          sudo apt-get install -qy --no-install-recommends gcc-aarch64-linux-gnu g++-aarch64-linux-gnu \
+            zlib1g-dev:arm64 ninja-build python3-mako python3-yaml python3-packaging bison flex unzip
+          pip install --user 'meson>=1.7'
+
+      - uses: actions/setup-go@v5
+        if: steps.cache.outputs.cache-hit != 'true'
+        with:
+          go-version: '1.26'
+          cache: false
+
+      - uses: nttld/setup-ndk@v1
+        if: steps.cache.outputs.cache-hit != 'true'
+        id: ndk
+        with:
+          ndk-version: r29
+          add-to-path: false
+
+      - name: Sources
+        if: steps.cache.outputs.cache-hit != 'true'
+        run: gpu/sources.sh "$RUNNER_TEMP/iDroid"
+
+      - name: Rust and Mesa build caches
+        if: steps.cache.outputs.cache-hit != 'true'
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            ${{ runner.temp }}/iDroid/work/src/reims-vgpu/target
+            ${{ runner.temp }}/mesa
+          key: gpu-build-${{ hashFiles('gpu/patches/**', 'gpu/sources.sh') }}
+          restore-keys: gpu-build-
+
+      - name: Build ikernel, fwprep and the GPU host
+        if: steps.cache.outputs.cache-hit != 'true'
+        env:
+          ANDROID_NDK: ${{ steps.ndk.outputs.ndk-path }}
+          MESA_BUILD: ${{ runner.temp }}/mesa
+        run: |
+          export PATH=$HOME/.local/bin:$PATH
+          gpu/build.sh "$RUNNER_TEMP/iDroid" prebuilt
+          gpu/fetch-idroid.sh prebuilt
+          rm -rf prebuilt/.ikernel prebuilt/.mesa prebuilt/.iDroid-*.apk prebuilt/gpu/include
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: prebuilt
+          path: prebuilt
+          retention-days: 3
+
+  click:
+    needs: prebuilt
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: prebuilt
+          path: prebuilt
+      - name: Executable bits (artifacts drop them)
+        run: chmod +x prebuilt/bin/* prebuilt/gpu/bin/* prebuilt/assets/daemons/*
+      - name: Clickable
+        run: |
+          pipx install clickable-ut
+          # The unconfined AppArmor template fails the store's review; iTouch needs it (README).
+          clickable build --arch arm64 --skip-review
+      - uses: actions/upload-artifact@v4
+        with:
+          name: itouch-arm64-click
+          path: build/aarch64-linux-gnu/app/*.click

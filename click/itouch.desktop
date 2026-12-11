@@ -1,0 +1,11 @@
+[Desktop Entry]
+Name=iTouch
+Comment=iOS on this phone with iDroid's ikernel
+Exec=itouch.sh
+Icon=itouch.png
+Terminal=false
+Type=Application
+X-Lomiri-Touch=true
+X-Lomiri-Supported-Orientations=portrait
+X-Ubuntu-Touch=true
+X-Ubuntu-Supported-Orientations=portrait

@@ -1,5 +1,8 @@
 <RCC>
   <qresource prefix="/">
     <file>Main.qml</file>
+    <file>Btn.qml</file>
+    <file>SetupGuide.qml</file>
+    <file>Settings.qml</file>
   </qresource>
 </RCC>
