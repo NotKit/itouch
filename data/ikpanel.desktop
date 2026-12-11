@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=iOS
+Comment=iOS running under ikernel on this phone
+Exec=/home/phablet/ikpanel/ikpanel.sh
+Icon=/home/phablet/ikpanel/ikpanel.png
+Terminal=false
+X-Lomiri-Touch=true
+X-Ubuntu-Touch=true
+X-Lomiri-Supported-Orientations=portrait
+X-Ubuntu-Supported-Orientations=portrait
