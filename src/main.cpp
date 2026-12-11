@@ -7,6 +7,7 @@
 #include <QThread>
 
 #include "audiolink.h"
+#include "displaysource.h"
 #include "ios.h"
 #include "panelitem.h"
 #include "panellink.h"
@@ -24,6 +25,10 @@ int main(int argc, char** argv) {
   QObject::connect(&linkThread, &QThread::started, link, &PanelLink::start);
   QObject::connect(&linkThread, &QThread::finished, link, &QObject::deleteLater);
   PanelItem::setLink(link);
+  DisplaySource display;  // gpu-host's zero-copy pictures, where its ikdisplay layer connects
+  PanelItem::setDisplay(&display);
+  QObject::connect(&display, &DisplaySource::attachedChanged, link,
+                   [link](bool attached) { link->setHostPictures(!attached); }, Qt::QueuedConnection);
 
   Ios ios;
   QObject::connect(link, &PanelLink::connectedChanged, &ios, &Ios::setConnected);

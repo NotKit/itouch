@@ -22,6 +22,7 @@ class PanelLink : public QObject {
   void start();
   void sendTouch(int finger, int phase, float x, float y);
   void sendKey(int usage, bool down);
+  void setHostPictures(bool take);  // IDNP: whether to take pictures the display shows itself
 
  signals:
   void connectedChanged(bool connected);
@@ -38,6 +39,7 @@ class PanelLink : public QObject {
   QTcpSocket* sock_ = nullptr;
   QTimer* retry_ = nullptr;
   bool connected_ = false;
+  bool hostPictures_ = true;
   // Parser: a 16-byte header, then (for a frame) w*h*4 bytes read straight into body_.
   QByteArray head_;
   QByteArray body_;

@@ -8,7 +8,7 @@
 #include <cstring>
 
 namespace {
-constexpr quint32 kFrame = 0x42464449, kPower = 0x57504449, kTouch = 0x43544449, kKey = 0x594B4449;
+constexpr quint32 kNoPictures = 0x504e4449, kFrame = 0x42464449, kPower = 0x57504449, kTouch = 0x43544449, kKey = 0x594B4449;
 
 void put32(QByteArray& b, quint32 v) {
   char c[4];
@@ -35,6 +35,7 @@ void PanelLink::start() {
     head_.clear();
     bodyHave_ = -1;
     connected_ = true;
+    if (!hostPictures_) setHostPictures(false);
     emit connectedChanged(true);
   });
   connect(sock_, &QTcpSocket::readyRead, this, &PanelLink::onReadyRead);
@@ -128,5 +129,12 @@ void PanelLink::sendTouch(int finger, int phase, float x, float y) {
 void PanelLink::sendKey(int usage, bool down) {
   QByteArray b;
   put32(b, kKey), put32(b, 0x0C), put32(b, quint32(usage)), put32(b, down ? 1 : 0), put32(b, 0);
+  write(b);
+}
+
+void PanelLink::setHostPictures(bool take) {
+  hostPictures_ = take;
+  QByteArray b;
+  put32(b, kNoPictures), put32(b, take ? 0 : 1), put32(b, 0), put32(b, 0), put32(b, 0);
   write(b);
 }

@@ -1,0 +1,14 @@
+{
+  "file_format_version": "1.2.0",
+  "layer": {
+    "name": "VK_LAYER_UT_ikdisplay",
+    "type": "GLOBAL",
+    "library_path": "./libVkLayer_ikdisplay.so",
+    "api_version": "1.4.335",
+    "implementation_version": "1",
+    "description": "gpu-host's display swapchains over ikpanel's gralloc buffers",
+    "functions": {
+      "vkNegotiateLoaderLayerInterfaceVersion": "ikdisplay_NegotiateLoaderLayerInterfaceVersion"
+    }
+  }
+}

@@ -1,0 +1,38 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 TheKit <thekit@disroot.org>
+#
+# Sets up what gpu/build.sh builds from: iDroid at the commit our patches are against, with
+# gpu/patches/idroid.patch (gpu-host without Android's display, fwprep FWPREP_DROP_IMAGES),
+# then iDroid's own scripts/gpu-sources.sh (reims-vgpu, metal2vulkan, mesa at their pinned
+# commits with iDroid's patches), then our reims-vgpu.patch (linux-headless window, the copy
+# notice on Linux) and mesa.patch (Turnip's headless WSI).
+#
+#   gpu/sources.sh DIR      DIR: where iDroid goes (made if missing; an existing one is kept)
+set -eu
+IDROID_REPO=https://github.com/tiann/iDroid
+IDROID_REV=35aa1b3df167db7c9553a53da9ffd614036d9fe8
+P=$(cd "$(dirname "$0")" && pwd)/patches
+D=${1:?iDroid checkout dir}
+
+if [ ! -d "$D/.git" ]; then
+  mkdir -p "$D"
+  git -C "$D" init -q
+  git -C "$D" remote add origin "$IDROID_REPO"
+  git -C "$D" fetch -q --depth 1 origin "$IDROID_REV"
+  git -C "$D" checkout -q --detach FETCH_HEAD
+fi
+[ "$(git -C "$D" rev-parse HEAD)" = "$IDROID_REV" ] || { echo "$D is not at $IDROID_REV" >&2; exit 1; }
+# Each patch once: a reverse check that passes means it is in already.
+apply() {  # DIR PATCH
+  if git -C "$1" apply --reverse --check "$2" 2>/dev/null; then return; fi
+  git -C "$1" apply --whitespace=nowarn "$2"
+}
+apply "$D" "$P/idroid.patch"
+bash "$D/scripts/gpu-sources.sh" >/dev/null || true  # it reports our changes on top as a mismatch
+for s in reims-vgpu metal2vulkan mesa; do
+  [ -d "$D/work/src/$s/.git" ] || { echo "gpu-sources.sh did not fetch $s" >&2; exit 1; }
+done
+apply "$D/work/src/reims-vgpu" "$P/reims-vgpu.patch"
+apply "$D/work/src/mesa" "$P/mesa.patch"
+echo "iDroid sources with the UT patches in $D"

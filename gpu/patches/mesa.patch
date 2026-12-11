@@ -1,5 +1,5 @@
 diff --git a/src/freedreno/vulkan/meson.build b/src/freedreno/vulkan/meson.build
-index 2b5eafe..16f434d 100644
+index 2b5eafea56f5bd4700b9616787bd0953a36055fb..16f434d5adaf7ab6dce3e096ace18c12a7f388de 100644
 --- a/src/freedreno/vulkan/meson.build
 +++ b/src/freedreno/vulkan/meson.build
 @@ -103,7 +103,7 @@ tu_link_with = []
@@ -12,7 +12,7 @@ index 2b5eafe..16f434d 100644
  if with_platform_x11
    tu_deps += dep_xcb_dri3
 diff --git a/src/freedreno/vulkan/tu_wsi.h b/src/freedreno/vulkan/tu_wsi.h
-index db9de56..489559b 100644
+index db9de56a49cea8347ccfb30c35cc3ea863b1caed..489559bcf604995b37bc195b30b5853cfa151751 100644
 --- a/src/freedreno/vulkan/tu_wsi.h
 +++ b/src/freedreno/vulkan/tu_wsi.h
 @@ -15,7 +15,8 @@

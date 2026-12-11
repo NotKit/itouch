@@ -1,56 +1,99 @@
 #!/bin/sh
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Copyright (C) 2026 TheKit <thekit@disroot.org>
-# Builds iDroid's GPU host for arm64 glibc (Ubuntu Touch): reims-vgpu + metal2vulkan (Rust),
-# gpu-host, and Mesa's Turnip on KGSL with headless WSI. Run on an x86_64 host with
-# aarch64-linux-gnu-{gcc,g++}, rustup, meson; IDROID = an iDroid checkout after
-# scripts/gpu-sources.sh, with the two patches here applied (gpu-host to IDROID, Turnip to work/src/mesa).
-# ZLIB_SYSROOT: a dir with include/zlib.h, lib/libz.so (arm64) and lib/pkgconfig/zlib.pc.
+#
+# Builds what iTouch runs beside ikernel, for arm64 glibc (Ubuntu Touch): fwprep (static),
+# reims-vgpu with its compile helper (Rust, --features vulkan,linux-headless), gpu-host, and
+# Mesa's Turnip on KGSL with headless WSI. CI and local builds both run this.
+#
+#   gpu/build.sh IDROID OUT
+#
+# IDROID: an iDroid checkout from gpu/sources.sh. OUT gets bin/fwprep, gpu/bin/{gpu-host,
+# reims-vgpu-compile}, gpu/lib/{libreims_vgpu.so,libvulkan_freedreno.so}, gpu/include.
+# On an x86_64 host it cross-compiles with aarch64-linux-gnu-{gcc,g++}; arm64 zlib for Mesa
+# comes from the system's arm64 pkg-config dir, or from ZLIB_SYSROOT (include/, lib/,
+# lib/pkgconfig/zlib.pc). Needs rustup, go, meson >= 1.7, ninja, python3-mako, python3-yaml.
+# ONLY=fwprep|rust|gpu-host|mesa builds one part.
 set -eu
-IDROID=${IDROID:?iDroid checkout}
-OUT=${OUT:-$IDROID/build/gpu-linux}
+IDROID=$(cd "${1:?iDroid checkout}" && pwd)
+mkdir -p "${2:?output dir}"
+OUT=$(cd "$2" && pwd)
+SRC=${IDROID_GPU_SRC:-$IDROID/work/src}
 T=aarch64-unknown-linux-gnu
-export CARGO_TARGET_AARCH64_UNKNOWN_LINUX_GNU_LINKER=aarch64-linux-gnu-gcc
-export CC_aarch64_unknown_linux_gnu=aarch64-linux-gnu-gcc CXX_aarch64_unknown_linux_gnu=aarch64-linux-gnu-g++
-export AR_aarch64_unknown_linux_gnu=aarch64-linux-gnu-ar
-RVG=$IDROID/work/src/reims-vgpu
-(cd "$RVG" &&
-  cargo rustc --release --target $T -p reims-vgpu-c --lib --crate-type cdylib \
-    --no-default-features --features vulkan -- -C link-arg=-Wl,-soname,libreims_vgpu.so &&
-  cargo build --release --target $T -p reims-vgpu-c -p reims-vgpu-vulkan \
-    --no-default-features --features reims-vgpu-c/vulkan --bin reims-vgpu-compile)
-mkdir -p "$OUT/bin" "$OUT/lib" "$OUT/include"
-cp "$RVG/target/$T/release/libreims_vgpu_c.so" "$OUT/lib/libreims_vgpu.so"
-cp "$RVG/target/$T/release/reims-vgpu-compile" "$OUT/bin/"
-cp "$RVG/crates/reims-vgpu-c/include/reims_vgpu.h" "$OUT/include/"
-aarch64-linux-gnu-g++ -std=c++17 -O2 -g -Wall -Wextra -Wno-unused-parameter -I "$OUT/include" \
-  -I "$RVG/crates/reims-vgpu-graphics/include" -I "$RVG/guest/kext/src" -I "$IDROID/kernel" \
-  "$IDROID/gpu/host/gpu-host.cpp" -o "$OUT/bin/gpu-host" -L "$OUT/lib" -lreims_vgpu -ldl -lpthread \
-  -Wl,-rpath,'$ORIGIN/../lib:$ORIGIN'
+want() { [ -z "${ONLY:-}" ] || [ "$ONLY" = "$1" ]; }
 
-M=$OUT/mesa
-mkdir -p "$M"
-cat > "$M/cross.txt" <<CROSS
+if [ "$(uname -m)" = aarch64 ]; then
+  CC=gcc CXX=g++ STRIP=strip CROSS=
+else
+  CC=aarch64-linux-gnu-gcc CXX=aarch64-linux-gnu-g++ STRIP=aarch64-linux-gnu-strip CROSS=1
+  export CARGO_TARGET_AARCH64_UNKNOWN_LINUX_GNU_LINKER=$CC
+  export CC_aarch64_unknown_linux_gnu=$CC CXX_aarch64_unknown_linux_gnu=$CXX
+  export AR_aarch64_unknown_linux_gnu=aarch64-linux-gnu-ar
+fi
+mkdir -p "$OUT/bin" "$OUT/gpu/bin" "$OUT/gpu/lib" "$OUT/gpu/include"
+
+if want fwprep; then
+  # Static, with lzfse through cgo; FWPREP_DROP_IMAGES is gpu/patches/idroid.patch's.
+  (cd "$IDROID/tools/fwprep" &&
+    CGO_ENABLED=1 GOOS=linux GOARCH=arm64 CC=$CC go build -trimpath \
+      -ldflags='-s -w -extldflags=-static' -o "$OUT/bin/fwprep" . 2>&1 |
+    grep -v -e "__packed" -e "cdefs.h" -e "lzfse-cgo" || true)
+  [ -x "$OUT/bin/fwprep" ]
+fi
+
+RVG=$SRC/reims-vgpu
+if want rust; then
+  (cd "$RVG" &&
+    rustup target add --toolchain "$(sed -n 's/^channel *= *"\(.*\)"/\1/p' rust-toolchain.toml)" $T &&
+    cargo rustc --release --target $T -p reims-vgpu-c --lib --crate-type cdylib \
+      --no-default-features --features vulkan,linux-headless -- -C link-arg=-Wl,-soname,libreims_vgpu.so &&
+    cargo build --release --target $T -p reims-vgpu-c -p reims-vgpu-vulkan \
+      --no-default-features --features reims-vgpu-c/vulkan --bin reims-vgpu-compile)
+  cp "$RVG/target/$T/release/libreims_vgpu_c.so" "$OUT/gpu/lib/libreims_vgpu.so"
+  # Beside gpu-host: the library runs it from the executable's directory.
+  cp "$RVG/target/$T/release/reims-vgpu-compile" "$OUT/gpu/bin/"
+  cp "$RVG/crates/reims-vgpu-c/include/reims_vgpu.h" "$OUT/gpu/include/"
+fi
+
+if want gpu-host; then
+  $CXX -std=c++17 -O2 -g -Wall -Wextra -Wno-unused-parameter -I "$OUT/gpu/include" \
+    -I "$RVG/crates/reims-vgpu-graphics/include" -I "$RVG/guest/kext/src" -I "$IDROID/kernel" \
+    "$IDROID/gpu/host/gpu-host.cpp" -o "$OUT/gpu/bin/gpu-host" -L "$OUT/gpu/lib" -lreims_vgpu -ldl -lpthread \
+    -Wl,-rpath,'$ORIGIN/../lib:$ORIGIN'
+fi
+
+if want mesa; then
+  M=${MESA_BUILD:-$OUT/.mesa}
+  mkdir -p "$M"
+  if [ -n "$CROSS" ]; then
+    if [ -n "${ZLIB_SYSROOT:-}" ]; then PCDIR=$ZLIB_SYSROOT/lib/pkgconfig
+    else PCDIR=/usr/lib/aarch64-linux-gnu/pkgconfig:/usr/share/pkgconfig; fi
+    cat > "$M/cross.txt" <<CROSS
 [binaries]
 c = 'aarch64-linux-gnu-gcc'
 cpp = 'aarch64-linux-gnu-g++'
 ar = 'aarch64-linux-gnu-ar'
 strip = 'aarch64-linux-gnu-strip'
-pkg-config = ['env', 'PKG_CONFIG_LIBDIR=${ZLIB_SYSROOT:?}/lib/pkgconfig', 'pkg-config']
+pkg-config = ['env', 'PKG_CONFIG_LIBDIR=$PCDIR', 'pkg-config']
 [host_machine]
 system = 'linux'
 cpu_family = 'aarch64'
 cpu = 'armv8'
 endian = 'little'
 CROSS
-[ -f "$M/build/build.ninja" ] || meson setup "$M/build" "$IDROID/work/src/mesa" --cross-file "$M/cross.txt" \
-  -Dbuildtype=release -Db_ndebug=true -Dplatforms= -Dgallium-drivers= -Dvideo-codecs= \
-  -Dvulkan-drivers=freedreno -Dfreedreno-kmds=kgsl -Degl=disabled -Dglx=disabled -Dgles1=disabled \
-  -Dgles2=disabled -Dopengl=false -Dzstd=disabled -Dxmlconfig=disabled -Dllvm=disabled \
-  -Dexpat=disabled -Dvalgrind=disabled -Dlibunwind=disabled
-ninja -C "$M/build" src/freedreno/vulkan/libvulkan_freedreno.so
-cp "$M/build/src/freedreno/vulkan/libvulkan_freedreno.so" "$OUT/lib/"
-aarch64-linux-gnu-strip "$OUT/lib/"*.so "$OUT/bin/"*
-# Also needed in lib/: libvulkan.so.1, the Khronos loader (UT's own is libhybris'), from libvulkan1:arm64,
-# and freedreno_icd.json naming the installed libvulkan_freedreno.so.
-echo "built $OUT"
+    XFILE="--cross-file $M/cross.txt"
+  else
+    XFILE=
+  fi
+  # No window system: Turnip's headless WSI (mesa.patch) gives metal2vulkan its VK_KHR_surface.
+  [ -f "$M/build/build.ninja" ] || meson setup "$M/build" "$SRC/mesa" $XFILE \
+    -Dbuildtype=release -Db_ndebug=true -Dplatforms= -Dgallium-drivers= -Dvideo-codecs= \
+    -Dvulkan-drivers=freedreno -Dfreedreno-kmds=kgsl -Degl=disabled -Dglx=disabled -Dgles1=disabled \
+    -Dgles2=disabled -Dopengl=false -Dzstd=disabled -Dxmlconfig=disabled -Dllvm=disabled \
+    -Dexpat=disabled -Dvalgrind=disabled -Dlibunwind=disabled
+  ninja -C "$M/build" src/freedreno/vulkan/libvulkan_freedreno.so
+  cp "$M/build/src/freedreno/vulkan/libvulkan_freedreno.so" "$OUT/gpu/lib/"
+fi
+
+for f in "$OUT"/gpu/lib/*.so "$OUT"/gpu/bin/*; do [ -f "$f" ] && $STRIP "$f"; done
+echo "built into $OUT"

@@ -1,0 +1,316 @@
+diff --git a/crates/reims-vgpu-c/Cargo.toml b/crates/reims-vgpu-c/Cargo.toml
+index e5725f9fa89db1de0f1b416199893d847192ad9c..9ceb26798b5b0c3d0d33789114cbb624f9bab529 100644
+--- a/crates/reims-vgpu-c/Cargo.toml
++++ b/crates/reims-vgpu-c/Cargo.toml
+@@ -21,6 +21,7 @@ macos-sdl = ["reims-vgpu/macos-sdl"]
+ # Kept for the builds that name it (`--features vulkan`): every handle is made on `RtPlatform`
+ # with or without it (`Plat`, `lib.rs`).
+ vulkan = ["reims-vgpu/vulkan"]
++linux-headless = ["reims-vgpu/linux-headless"]
+ 
+ [dependencies]
+ reims-vgpu.workspace = true
+diff --git a/crates/reims-vgpu-c/src/window.rs b/crates/reims-vgpu-c/src/window.rs
+index 0a9482c1ba6adcf4e87af5465536dffc77b6e0a7..bf99278225390b4e24c025f44788a38ce2008b4a 100644
+--- a/crates/reims-vgpu-c/src/window.rs
++++ b/crates/reims-vgpu-c/src/window.rs
+@@ -309,14 +309,14 @@ pub(crate) fn window_callbacks(t: &Arc<Table>, c: &RvgWindowCallbacks) -> Window
+ }
+ 
+ /// The library's take of the host's `ANativeWindow` (`reims-vgpu-window`'s `native/android.rs`).
+-#[cfg(target_os = "android")]
++#[cfg(any(target_os = "android", all(target_os = "linux", feature = "linux-headless")))]
+ use reims_vgpu::set_android_native_window as set_native_window;
+ 
+ /// The host's `ANativeWindow` on an OS that is not Android: nothing is taken of it.
+ ///
+ /// # Safety
+ /// None: `window` is not read.
+-#[cfg(not(target_os = "android"))]
++#[cfg(not(any(target_os = "android", all(target_os = "linux", feature = "linux-headless"))))]
+ unsafe fn set_native_window(_window: *mut c_void) {}
+ 
+ /// On Android, gives the library the window the device's display is drawn into: `a_native_window`,
+diff --git a/crates/reims-vgpu-graphics/src/device.rs b/crates/reims-vgpu-graphics/src/device.rs
+index 281774ea9d94f782ac9b7e2fc4ee6fdf0673c678..b057df430175402850f25d98ea3747c7a320e2cd 100644
+--- a/crates/reims-vgpu-graphics/src/device.rs
++++ b/crates/reims-vgpu-graphics/src/device.rs
+@@ -2856,7 +2856,7 @@ impl<'a> QueueClaim<'a> {
+ impl CompleteAnswer {
+     /// Android's host can release this source early only after a window draw has read it.
+     /// The control-ring sequence number identifies the present even across a host timeout.
+-    #[cfg(target_os = "android")]
++    #[cfg(any(target_os = "android", target_os = "linux"))]
+     pub fn android_copy_notice(&self) -> Box<dyn FnOnce() + Send> {
+         let shared = self.shared.clone();
+         let epoch = self.epoch;
+diff --git a/crates/reims-vgpu-vulkan/src/os/linux.rs b/crates/reims-vgpu-vulkan/src/os/linux.rs
+index 6080fe93ab81a0aba5f77d17ac95d682201a9c7e..3441a72ceab38ffbf253df08e2d50dcc4af0e71c 100644
+--- a/crates/reims-vgpu-vulkan/src/os/linux.rs
++++ b/crates/reims-vgpu-vulkan/src/os/linux.rs
+@@ -46,7 +46,8 @@ pub(crate) use vm::tests::{PAGE, mapped, writable};
+ /// `VK_KHR_surface`, each asked for where the loader lists it (`crate::os`'s `wsi`): Wayland's,
+ /// XCB's and Xlib's, so a window opens over whichever the window library picks.
+ #[cfg(not(target_os = "android"))]
+-pub(crate) const WINDOW_SURFACE_EXTENSIONS: [&CStr; 3] = [
++pub(crate) const WINDOW_SURFACE_EXTENSIONS: [&CStr; 4] = [
++    ash::ext::headless_surface::NAME,
+     ash::khr::wayland_surface::NAME,
+     ash::khr::xcb_surface::NAME,
+     ash::khr::xlib_surface::NAME,
+diff --git a/crates/reims-vgpu-window/Cargo.toml b/crates/reims-vgpu-window/Cargo.toml
+index b77bd3a7c3c321808d98b3402b28d53568cbf497..bd573b2ef968f23dbc00989ce1d119be07412734 100644
+--- a/crates/reims-vgpu-window/Cargo.toml
++++ b/crates/reims-vgpu-window/Cargo.toml
+@@ -51,6 +51,9 @@ sdl-no-link = ["sdl3-sys?/no-link"]
+ # are AppKit's: `reims-vgpu` and `reims-vgpu-c` forward it as their default, so
+ # `cargo build -p reims-vgpu-c --no-default-features` builds the library without SDL.
+ macos-sdl = ["dep:sdl3-sys"]
++# Linux without a window system: the display's window is a headless Vulkan surface the host
++# sizes (rvg_android_set_native_window with a {width, height} pair), as Android's ANativeWindow.
++linux-headless = []
+ 
+ # The window's AppKit side (`native/macos.rs`): AppKit, Core Animation, CoreGraphics and Carbon.
+ [target.'cfg(target_os = "macos")'.dependencies]
+diff --git a/crates/reims-vgpu-window/src/lib.rs b/crates/reims-vgpu-window/src/lib.rs
+index f04d25411b729b749bc7673ac1c9c7fa30533d54..643100e35abac3e7a08e337d16bfbd90e350de5a 100644
+--- a/crates/reims-vgpu-window/src/lib.rs
++++ b/crates/reims-vgpu-window/src/lib.rs
+@@ -72,7 +72,7 @@ pub mod winsys;
+ // The SDL3 window: Linux's and Windows's (`native/sdl_thread.rs`), and macOS's with the
+ // `macos-sdl` feature, behind `REIMS_VGPU_WINDOW_IMPL`.
+ #[cfg(any(
+-    target_os = "linux",
++    all(target_os = "linux", not(feature = "linux-headless")),
+     target_os = "windows",
+     all(target_os = "macos", feature = "macos-sdl")
+ ))]
+@@ -86,7 +86,7 @@ pub use config::{
+ pub use handle::{DrawnCursor, DrawnOverlay, FrameSink, Glyph, PixelRect, Window};
+ /// On Android, the host's `ANativeWindow` for the window of the next display that opens one
+ /// (`native/android.rs`).
+-#[cfg(target_os = "android")]
++#[cfg(any(target_os = "android", all(target_os = "linux", feature = "linux-headless")))]
+ pub use native::set_native_window;
+ pub use present::{Drawn, Presenter, VulkanTarget, WindowSystem};
+ pub use screens::HostScreen;
+diff --git a/crates/reims-vgpu-window/src/native.rs b/crates/reims-vgpu-window/src/native.rs
+index 6421aaa3417b18763fad31ecb51096319df0168a..373899afbdf6d813e35095c4ae2529b0ba95c37c 100644
+--- a/crates/reims-vgpu-window/src/native.rs
++++ b/crates/reims-vgpu-window/src/native.rs
+@@ -16,13 +16,13 @@
+ //!   ([`set_native_window`]), which a render thread of the library's draws into through a Vulkan
+ //!   swapchain over it; no UI thread, and no input.
+ 
+-#[cfg(target_os = "android")]
++#[cfg(any(target_os = "android", all(target_os = "linux", feature = "linux-headless")))]
+ mod android;
+-#[cfg(target_os = "linux")]
++#[cfg(all(target_os = "linux", not(feature = "linux-headless")))]
+ mod linux;
+ #[cfg(target_os = "macos")]
+ mod macos;
+-#[cfg(any(target_os = "linux", target_os = "windows"))]
++#[cfg(any(all(target_os = "linux", not(feature = "linux-headless")), target_os = "windows"))]
+ mod sdl_thread;
+ #[cfg(target_os = "windows")]
+ mod windows;
+@@ -30,14 +30,14 @@ mod windows;
+ // What the OS adds under the SDL thread's windows: the window system they open through, the GPU
+ // its compositor composites on, its names for the release chord's keys in the title, and on Linux
+ // the rates a screen's DRM connector lists.
+-#[cfg(target_os = "linux")]
++#[cfg(all(target_os = "linux", not(feature = "linux-headless")))]
+ use linux::{HOST_OS, compositor_device, connector_rates, window_system};
+ #[cfg(target_os = "windows")]
+ use windows::{HOST_OS, compositor_device, window_system};
+ 
+-#[cfg(target_os = "android")]
++#[cfg(any(target_os = "android", all(target_os = "linux", feature = "linux-headless")))]
+ pub use android::set_native_window;
+-#[cfg(target_os = "android")]
++#[cfg(any(target_os = "android", all(target_os = "linux", feature = "linux-headless")))]
+ pub(crate) use android::{
+     Surface, close, cursor_changed, guest_mode_changed, host_screens, now, open, pointer_dropped,
+ };
+@@ -48,7 +48,7 @@ pub(crate) use macos::{
+     Surface, close, cursor_changed, guest_mode_changed, host_screens, input_takes, is_iso_keyboard,
+     launched, monitored_events, now, open, pointer_dropped, quit_requested, screens_changed,
+ };
+-#[cfg(any(target_os = "linux", target_os = "windows"))]
++#[cfg(any(all(target_os = "linux", not(feature = "linux-headless")), target_os = "windows"))]
+ pub(crate) use sdl_thread::{
+     Surface, close, cursor_changed, guest_mode_changed, host_screens, now, open, pointer_dropped,
+     sdl as sdl_os,
+diff --git a/crates/reims-vgpu-window/src/native/android.rs b/crates/reims-vgpu-window/src/native/android.rs
+index 6f7df92b5f0003349e333bb62569528f704147f5..80e5217ed324fe68ff6cd5b12d4e5163c93adaf7 100644
+--- a/crates/reims-vgpu-window/src/native/android.rs
++++ b/crates/reims-vgpu-window/src/native/android.rs
+@@ -61,6 +61,7 @@ const REFRESH_HZ: f64 = 60.0;
+ 
+ // The NDK's `ANativeWindow` calls (`android/native_window.h`), in `libnativewindow.so` from API
+ // level 26.
++#[cfg(target_os = "android")]
+ #[link(name = "nativewindow")]
+ unsafe extern "C" {
+     /// Takes a reference to `window`.
+@@ -74,14 +75,17 @@ unsafe extern "C" {
+ }
+ 
+ /// The host's `ANativeWindow`, with a reference of the library's own, let go at its drop.
++#[cfg(target_os = "android")]
+ #[derive(Debug)]
+ struct NativeWindow(NonNull<c_void>);
+ 
+ // SAFETY: an `ANativeWindow` counts its references atomically and serializes its calls itself,
+ // so any thread may make them; the library's are the reads of its size and its release here,
+ // and the Vulkan driver's on the window's render thread.
++#[cfg(target_os = "android")]
+ unsafe impl Send for NativeWindow {}
+ 
++#[cfg(target_os = "android")]
+ impl NativeWindow {
+     /// `window`, with a reference taken (`ANativeWindow_acquire`).
+     ///
+@@ -110,6 +114,7 @@ impl NativeWindow {
+     }
+ }
+ 
++#[cfg(target_os = "android")]
+ impl Drop for NativeWindow {
+     fn drop(&mut self) {
+         // SAFETY: the reference this took at its make.
+@@ -117,6 +122,7 @@ impl Drop for NativeWindow {
+     }
+ }
+ 
++#[cfg(target_os = "android")]
+ impl VulkanTarget for NativeWindow {
+     /// A surface of the window (`vkCreateAndroidSurfaceKHR`, which `get_instance_proc_addr` looks
+     /// up on `instance`): `None` where the instance has no such command (its loader lists no
+@@ -158,6 +164,64 @@ impl VulkanTarget for NativeWindow {
+ }
+ 
+ /// What the host gave the library ([`set_native_window`]).
++/// Headless Linux (feature `linux-headless`): the host's "window" is the size it gives, a
++/// `{width, height}` pair of u32s, and the surface a headless one (`VK_EXT_headless_surface`):
++/// what is presented to its swapchain goes wherever the swapchain's images go (on Ubuntu Touch a
++/// layer of the host's that hands them to the program that shows them).
++#[cfg(not(target_os = "android"))]
++#[derive(Debug)]
++struct NativeWindow((u32, u32));
++
++#[cfg(not(target_os = "android"))]
++impl NativeWindow {
++    /// # Safety
++    /// `window` points at two u32s, the width and the height.
++    unsafe fn acquire(window: NonNull<c_void>) -> NativeWindow {
++        let size = window.as_ptr().cast::<u32>();
++        // SAFETY: as the caller says.
++        NativeWindow(unsafe { (*size, *size.add(1)) })
++    }
++
++    fn pixels(&self) -> (u32, u32) {
++        self.0
++    }
++}
++
++#[cfg(not(target_os = "android"))]
++impl VulkanTarget for NativeWindow {
++    fn create_surface(
++        &self,
++        get_instance_proc_addr: vk::PFN_vkGetInstanceProcAddr,
++        instance: vk::Instance,
++    ) -> Option<vk::SurfaceKHR> {
++        // SAFETY: a live instance's own lookup.
++        let found =
++            unsafe { get_instance_proc_addr(instance, c"vkCreateHeadlessSurfaceEXT".as_ptr()) };
++        let Some(found) = found else {
++            log::warn!(
++                target: "reims_vgpu_window",
++                "the instance has no vkCreateHeadlessSurfaceEXT: the window has no Vulkan surface"
++            );
++            return None;
++        };
++        // SAFETY: the command's own type.
++        let create: vk::PFN_vkCreateHeadlessSurfaceEXT = unsafe { std::mem::transmute(found) };
++        let info = vk::HeadlessSurfaceCreateInfoEXT::default();
++        let mut surface = vk::SurfaceKHR::null();
++        // SAFETY: a valid create info, for a live instance.
++        let made = unsafe { create(instance, &info, std::ptr::null(), &mut surface) };
++        if made == vk::Result::SUCCESS {
++            Some(surface)
++        } else {
++            log::warn!(
++                target: "reims_vgpu_window",
++                "vkCreateHeadlessSurfaceEXT: {made}: the window has no Vulkan surface"
++            );
++            None
++        }
++    }
++}
++
+ struct Given {
+     /// The window, until a display's window takes it at its opening ([`open`]).
+     window: Option<NativeWindow>,
+diff --git a/crates/reims-vgpu/Cargo.toml b/crates/reims-vgpu/Cargo.toml
+index 1727525d8348db452d6c649a911c3468e3b8cfbc..86032b738103242d3a588d2d09443bc8153e7d3c 100644
+--- a/crates/reims-vgpu/Cargo.toml
++++ b/crates/reims-vgpu/Cargo.toml
+@@ -19,6 +19,7 @@ testkit = ["reims-vgpu-vulkan/testkit", "reims-vgpu-video/testkit"]
+ # Kept for the builds that name it (`--features vulkan`): the Vulkan platform is the library's only
+ # one, everywhere, so the feature changes nothing.
+ vulkan = []
++linux-headless = ["reims-vgpu-window/linux-headless"]
+ 
+ [dependencies]
+ reims-vgpu-window.workspace = true
+diff --git a/crates/reims-vgpu/src/graphics.rs b/crates/reims-vgpu/src/graphics.rs
+index 2579337dac3af427f1c5a9b40603b40e7a4a206b..78c5ac4f3f56ed81e08c261c5147738634221a30 100644
+--- a/crates/reims-vgpu/src/graphics.rs
++++ b/crates/reims-vgpu/src/graphics.rs
+@@ -2553,11 +2553,11 @@ pub(crate) struct DisplayHold {
+ #[derive(Default)]
+ struct DisplayHoldAnswers {
+     released: Vec<DrainAnswer>,
+-    #[cfg(target_os = "android")]
++    #[cfg(any(target_os = "android", all(target_os = "linux", feature = "linux-headless")))]
+     copied: Option<DrainAnswer>,
+ }
+ 
+-#[cfg(target_os = "android")]
++#[cfg(any(target_os = "android", all(target_os = "linux", feature = "linux-headless")))]
+ impl DisplayHold {
+     fn notify_copied(&self) {
+         let notice = self.answers.lock().copied.take();
+@@ -3108,7 +3108,7 @@ impl<P: Platform> DrawnPresents<P> {
+             return;
+         }
+         let finished = Box::new(move |_info: CompletedInfo| {
+-            #[cfg(target_os = "android")]
++            #[cfg(any(target_os = "android", all(target_os = "linux", feature = "linux-headless")))]
+             if _info.status
+                 == reims_vgpu_vulkan::core::platform::types::CommandBufferStatus::COMPLETED
+                 && let Some(source) = &hold
+@@ -5687,7 +5687,7 @@ impl<P: ApiPlatform> GraphicsControl<P> {
+                 // Its block is held from here, before the texture's destroy and the block's
+                 // release can come: the present shows it later.
+                 let shown = presented.hold(texture, view, span, queued);
+-                #[cfg(target_os = "android")]
++                #[cfg(any(target_os = "android", all(target_os = "linux", feature = "linux-headless")))]
+                 {
+                     shown.hold.answers.lock().copied = Some(answer.android_copy_notice());
+                 }
+diff --git a/crates/reims-vgpu/src/lib.rs b/crates/reims-vgpu/src/lib.rs
+index 6d3a2681f750eaa62c4921b3f1f26f27e510e3eb..f386f96d1f82b0cd47b91db88c1c2c667c83b3fc 100644
+--- a/crates/reims-vgpu/src/lib.rs
++++ b/crates/reims-vgpu/src/lib.rs
+@@ -61,7 +61,7 @@ pub type DefaultPlatform = RtPlatform;
+ /// On Android, gives the library the host's `ANativeWindow`, which the window of the next
+ /// device made with one draws into (`reims-vgpu-window`'s `native/android.rs`); the C API's
+ /// `rvg_android_set_native_window`.
+-#[cfg(target_os = "android")]
++#[cfg(any(target_os = "android", all(target_os = "linux", feature = "linux-headless")))]
+ pub use reims_vgpu_window::set_native_window as set_android_native_window;
+ pub use reims_vgpu_window::{
+     BUTTON_EXTRA, BUTTON_LEFT, BUTTON_MIDDLE, BUTTON_RIGHT, BUTTON_SIDE, CloseFn, KeyFn,

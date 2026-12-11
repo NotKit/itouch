@@ -2,12 +2,17 @@
 // Copyright (C) 2026 TheKit <thekit@disroot.org>
 // Shows the panel's frames, fitted to the item, and sends touches and the volume keys.
 #pragma once
+
+#include <atomic>
 #include <QHash>
+#include <vector>
 #include <QImage>
 #include <QQuickItem>
 #include <QTimer>
 
 class PanelLink;
+class DisplaySource;
+class QSGTexture;
 
 class PanelItem : public QQuickItem {
   Q_OBJECT
@@ -15,6 +20,7 @@ class PanelItem : public QQuickItem {
  public:
   explicit PanelItem(QQuickItem* parent = nullptr);
   static void setLink(PanelLink* link) { s_link = link; }
+  static void setDisplay(DisplaySource* d) { s_display = d; }
   bool hasFrame() const { return hasFrame_; }
   Q_INVOKABLE void pressSide();  // the side button: wakes a panel iOS turned off
 
@@ -37,9 +43,34 @@ class PanelItem : public QQuickItem {
   void touch(int finger, int phase, const QPointF& p);
   bool key(QKeyEvent* e, bool down);
 
+  // The zero-copy display (render thread): the buffers as textures, the one shown, and the
+  // ones shown before, given back once the GPU is past them.
+  bool updateDisplay(QSGTexture** show);
+  void dropDisplay();
+  struct Shown {
+    void* image = nullptr;  // EGLImageKHR
+    unsigned tex = 0;
+    QSGTexture* texture = nullptr;
+  };
+  struct Release {
+    int index;
+    uint32_t seq;
+    void* sync;  // EGLSyncKHR
+  };
+  void pollReleases(bool all);
+  std::vector<Shown> shown_;
+  std::vector<Release> releases_;
+  int displayGen_ = -1, shownIndex_ = -1;
+  uint32_t shownSeq_ = 0;
+  QSGTexture* panelTexture_ = nullptr;
+
   static PanelLink* s_link;
+  static DisplaySource* s_display;
   QImage pending_;
   bool hasFrame_ = false;
   QHash<int, int> fingers_;  // Qt touch id -> finger slot
   QTimer hold_;
+  // IKPANEL_STATS
+  qint64 waitMs_ = 0, gapMax_ = 0, lastRender_ = 0;
+  std::atomic<int> swaps_{0};
 };
