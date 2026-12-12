@@ -126,6 +126,8 @@ QNetworkReply* FirmwareDownload::get(qint64 from, qint64 to) {
   QNetworkRequest r{QUrl(device_.ipswUrl)};
   r.setRawHeader("Range", QByteArray("bytes=") + QByteArray::number(from) + '-' + QByteArray::number(to));
   r.setRawHeader("User-Agent", "iTouch");
+  // A connection that went quiet (the app suspended, the network changed) fails into a retry.
+  r.setTransferTimeout(30000);
   reply_ = net_->get(r);
   return reply_;
 }
@@ -150,6 +152,7 @@ void FirmwareDownload::readCentralDirectory() {
   if (!members_.isEmpty() && archiveSize_) return nextMember();
   QNetworkRequest head{QUrl(device_.ipswUrl)};
   head.setRawHeader("User-Agent", "iTouch");
+  head.setTransferTimeout(30000);
   reply_ = net_->head(head);
   QNetworkReply* r = reply_;
   connect(r, &QNetworkReply::finished, this, [this, r] {
