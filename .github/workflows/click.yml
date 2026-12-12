@@ -38,7 +38,8 @@ jobs:
           sudo apt-get update -q
           sudo apt-get install -qy --no-install-recommends gcc-aarch64-linux-gnu g++-aarch64-linux-gnu \
             zlib1g-dev:arm64 ninja-build python3-mako python3-yaml python3-packaging bison flex unzip \
-            libwayland-dev libxkbcommon-dev libegl-dev glslang-tools
+            libwayland-dev libxkbcommon-dev libegl-dev glslang-tools \
+            llvm-18-dev libclang-18-dev libclc-18-dev llvm-spirv-18 libllvmspirvlib-18-dev
           # reims-vgpu still builds SDL3, whose configure wants Wayland's headers; it loads the
           # libraries at run time, so the runner's own (amd64) headers do.
           pip install --user 'meson>=1.7'
@@ -69,6 +70,7 @@ jobs:
             ~/.cargo/git
             ${{ runner.temp }}/iDroid/work/src/reims-vgpu/target
             ${{ runner.temp }}/mesa
+            ${{ runner.temp }}/mesa-kbase
           key: gpu-build-${{ hashFiles('gpu/patches/**', 'gpu/sources.sh') }}
           restore-keys: gpu-build-
 
@@ -77,11 +79,12 @@ jobs:
         env:
           ANDROID_NDK: ${{ steps.ndk.outputs.ndk-path }}
           MESA_BUILD: ${{ runner.temp }}/mesa
+          MESA_KBASE_BUILD: ${{ runner.temp }}/mesa-kbase
         run: |
           export PATH=$HOME/.local/bin:$PATH
           gpu/build.sh "$RUNNER_TEMP/iDroid" prebuilt
           gpu/fetch-idroid.sh prebuilt
-          rm -rf prebuilt/.ikernel prebuilt/.mesa prebuilt/.iDroid-*.apk prebuilt/gpu/include
+          rm -rf prebuilt/.ikernel prebuilt/.mesa prebuilt/.mesa-kbase prebuilt/.iDroid-*.apk prebuilt/gpu/include
 
       - uses: actions/upload-artifact@v4
         with:

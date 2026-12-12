@@ -84,7 +84,14 @@ bool Setup::storageOk() const {
   return hasSystem() || freeBytes() >= neededBytes() || flag("setup-ignore-space");
 }
 
-bool Setup::gpuDevice() const { return QFile::exists(QStringLiteral("/dev/kgsl-3d0")); }
+bool Setup::gpuDevice() const { return !gpuName().isEmpty(); }
+
+// What ios-run.sh draws with: the same checks.
+QString Setup::gpuName() const {
+  if (QFile::exists(QStringLiteral("/dev/kgsl-3d0"))) return QStringLiteral("Turnip on the Adreno");
+  if (QFile::exists(QStringLiteral("/dev/mali0"))) return QStringLiteral("PanVK on the Mali");
+  return QString();
+}
 
 bool Setup::flag(const char* name) const { return QFile::exists(paths::data() + QLatin1Char('/') + QLatin1String(name)); }
 

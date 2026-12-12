@@ -6,12 +6,16 @@
 # gpu/patches/idroid.patch (gpu-host without Android's display, fwprep FWPREP_DROP_IMAGES)
 # and ikernel-dns-socket.patch (ikernel --dns-socket: netd's protocol off /dev/socket), then iDroid's own scripts/gpu-sources.sh (reims-vgpu, metal2vulkan, mesa at their pinned
 # commits with iDroid's patches), then our reims-vgpu.patch (linux-headless window, the copy
-# notice on Linux) and mesa.patch (Turnip's headless WSI).
+# notice on Linux), mesa.patch (Turnip's headless WSI) and metal2vulkan.patch (tessellation and
+# ViewportIndex where the GPU has them: PanVK lacks both). Last, the kbase fork of Mesa for PanVK
+# on Mali (work/src/mesa-kbase).
 #
 #   gpu/sources.sh DIR      DIR: where iDroid goes (made if missing; an existing one is kept)
 set -eu
 IDROID_REPO=https://github.com/tiann/iDroid
 IDROID_REV=35aa1b3df167db7c9553a53da9ffd614036d9fe8
+MESA_KBASE_REPO=https://gitlab.com/NotKit/mesa.git
+MESA_KBASE_REV=72abaa7fab3989eb210c8afdab53cba9af34ab92
 P=$(cd "$(dirname "$0")" && pwd)/patches
 D=${1:?iDroid checkout dir}
 
@@ -36,4 +40,14 @@ for s in reims-vgpu metal2vulkan mesa; do
 done
 apply "$D/work/src/reims-vgpu" "$P/reims-vgpu.patch"
 apply "$D/work/src/mesa" "$P/mesa.patch"
+apply "$D/work/src/metal2vulkan" "$P/metal2vulkan.patch"
+K=$D/work/src/mesa-kbase
+if [ ! -d "$K/.git" ]; then
+  git -C "$D" init -q "$K"
+  git -C "$K" remote add origin "$MESA_KBASE_REPO"
+fi
+if [ "$(git -C "$K" rev-parse -q --verify HEAD || true)" != "$MESA_KBASE_REV" ]; then
+  git -C "$K" fetch -q --depth 1 origin "$MESA_KBASE_REV"
+  git -C "$K" checkout -q --detach FETCH_HEAD
+fi
 echo "iDroid sources with the UT patches in $D"

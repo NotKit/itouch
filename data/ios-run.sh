@@ -17,12 +17,21 @@ fi
 cd "$D" || exit 1
 SOCK=@ios-ikernel.gpu
 set --
-if [ ! -e no-gpu ] && [ -x "$GPU/bin/gpu-host" ]; then
+# The Vulkan driver: Turnip on Adreno (KGSL), PanVK on Mali (ARM's kbase driver); none, the CPU.
+VKDRV=
+if [ -e /dev/kgsl-3d0 ]; then
+  VKDRV=freedreno
+elif [ -e /dev/mali0 ] && [ -f "$GPU/lib/libvulkan_panfrost.so" ]; then
+  VKDRV=panfrost
+  # PanVK calls the G615's generation (v11) untested and wants this to run there.
+  export PAN_I_WANT_A_BROKEN_VULKAN_DRIVER=1
+fi
+if [ ! -e no-gpu ] && [ -n "$VKDRV" ] && [ -x "$GPU/bin/gpu-host" ]; then
   mkdir -p gpu/tmp
   # The ICD names the driver by absolute path, which moves with every click version.
-  ICD=$D/gpu/freedreno_icd.json
+  ICD=$D/gpu/${VKDRV}_icd.json
   printf '{"file_format_version": "1.0.0", "ICD": {"library_path": "%s", "api_version": "1.4.335"}}\n' \
-    "$GPU/lib/libvulkan_freedreno.so" > "$ICD"
+    "$GPU/lib/libvulkan_$VKDRV.so" > "$ICD"
   # The display: the library's window swapchain over ikpanel's buffers (VK_LAYER_UT_ikdisplay);
   # without ikpanel the panel link carries the pictures as before.
   DISPLAY_ARGS=
@@ -51,7 +60,7 @@ if [ ! -e no-gpu ] && [ -x "$GPU/bin/gpu-host" ]; then
   fi
 fi
 [ $# -eq 0 ] && set -- --guest-env CA_DISABLE_ASYNCHRONOUS=1
-unset VK_ADD_LAYER_PATH VK_INSTANCE_LAYERS IKDISPLAY_LAYER_SO
+unset VK_ADD_LAYER_PATH VK_INSTANCE_LAYERS IKDISPLAY_LAYER_SO PAN_I_WANT_A_BROKEN_VULKAN_DRIVER
 # The phone's battery for iOS's powerd (sysfs, ikbattery.c); it connects once ikernel listens.
 if [ -x "$IKBATTERY" ]; then
   rm -f "$D/battery.sock"

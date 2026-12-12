@@ -107,8 +107,8 @@ Rectangle {
                 Check {
                     label: qsTr("Graphics")
                     level: setup.gpuDevice ? "ok" : "warn"
-                    detail: setup.gpuDevice ? qsTr("Adreno: iOS draws on the GPU (Turnip)")
-                        : qsTr("No Adreno GPU: iOS draws on the processor, slowly")
+                    detail: setup.gpuDevice ? qsTr("iOS draws on the GPU (%1)").arg(setup.gpuName)
+                        : qsTr("No supported GPU: iOS draws on the processor, slowly")
                 }
                 Item { width: 1; height: 8 * guide.u }
                 Btn {

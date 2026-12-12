@@ -53,8 +53,8 @@ Rectangle {
 
             Toggle {
                 label: qsTr("Draw on the GPU")
-                detail: setup.gpuDevice ? qsTr("Turnip on the Adreno. Off: on the processor, slowly. From the next start.")
-                    : qsTr("This phone has no Adreno GPU.")
+                detail: setup.gpuDevice ? qsTr("%1. Off: on the processor, slowly. From the next start.").arg(setup.gpuName)
+                    : qsTr("This phone has no supported GPU.")
                 enabled: setup.gpuDevice
                 checked: setup.gpu && setup.gpuDevice
                 onToggled: setup.gpu = on

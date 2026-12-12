@@ -20,7 +20,8 @@ class Setup : public QObject {
   Q_PROPERTY(bool kernelOk READ kernelOk CONSTANT)
   Q_PROPERTY(QString kernelRelease READ kernelRelease CONSTANT)
   Q_PROPERTY(double memoryBytes READ memoryBytes CONSTANT)
-  Q_PROPERTY(bool gpuDevice READ gpuDevice CONSTANT)  // /dev/kgsl-3d0: Adreno, for Turnip
+  Q_PROPERTY(bool gpuDevice READ gpuDevice CONSTANT)  // Adreno (Turnip) or Mali (PanVK)
+  Q_PROPERTY(QString gpuName READ gpuName CONSTANT)
   Q_PROPERTY(bool gpu READ gpu WRITE setGpu NOTIFY changed)
   Q_PROPERTY(bool zeroCopy READ zeroCopy WRITE setZeroCopy NOTIFY changed)
   Q_PROPERTY(QString dataDir READ dataDir CONSTANT)
@@ -40,6 +41,7 @@ class Setup : public QObject {
   QString kernelRelease() const { return kernelRelease_; }
   double memoryBytes() const { return memory_; }
   bool gpuDevice() const;
+  QString gpuName() const;
   bool gpu() const;
   void setGpu(bool on);
   bool zeroCopy() const;

@@ -74,6 +74,7 @@ if(CLICK_MODE)
     install(PROGRAMS ${ITOUCH_PREBUILT}/gpu/bin/gpu-host ${ITOUCH_PREBUILT}/gpu/bin/reims-vgpu-compile
       DESTINATION ${GPU_DIR}/bin)
     install(FILES ${ITOUCH_PREBUILT}/gpu/lib/libreims_vgpu.so ${ITOUCH_PREBUILT}/gpu/lib/libvulkan_freedreno.so
+      ${ITOUCH_PREBUILT}/gpu/lib/libvulkan_panfrost.so
       DESTINATION ${GPU_DIR}/lib)
     install(DIRECTORY ${ITOUCH_PREBUILT}/assets/ DESTINATION share/itouch/assets USE_SOURCE_PERMISSIONS)
   else()

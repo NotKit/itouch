@@ -5,16 +5,16 @@
 # Builds what iTouch runs, for arm64: ikernel (iDroid's, with the Android NDK: a static
 # binary, which runs as is on Ubuntu Touch), and for glibc: fwprep (static),
 # reims-vgpu with its compile helper (Rust, --features vulkan,linux-headless), gpu-host, and
-# Mesa's Turnip on KGSL with headless WSI. CI and local builds both run this.
+# Mesa's Turnip on KGSL with headless WSI, and PanVK on kbase. CI and local builds both run this.
 #
 #   gpu/build.sh IDROID OUT
 #
 # IDROID: an iDroid checkout from gpu/sources.sh. OUT gets bin/fwprep, gpu/bin/{gpu-host,
-# reims-vgpu-compile}, gpu/lib/{libreims_vgpu.so,libvulkan_freedreno.so}, gpu/include.
+# reims-vgpu-compile}, gpu/lib/{libreims_vgpu.so,libvulkan_freedreno.so,libvulkan_panfrost.so}, gpu/include.
 # On an x86_64 host it cross-compiles with aarch64-linux-gnu-{gcc,g++}; arm64 zlib for Mesa
 # comes from the system's arm64 pkg-config dir, or from ZLIB_SYSROOT (include/, lib/,
 # lib/pkgconfig/zlib.pc). Needs rustup, go, meson >= 1.7, ninja, python3-mako, python3-yaml.
-# ANDROID_NDK: NDK r29 (29.0.14206865), for ikernel. ONLY=ikernel|fwprep|rust|gpu-host|mesa
+# ANDROID_NDK: NDK r29 (29.0.14206865), for ikernel. ONLY=ikernel|fwprep|rust|gpu-host|mesa|panvk
 # builds one part.
 set -eu
 IDROID=$(cd "${1:?iDroid checkout}" && pwd)
@@ -75,13 +75,13 @@ if want gpu-host; then
     -Wl,-rpath,'$ORIGIN/../lib:$ORIGIN'
 fi
 
-if want mesa; then
-  M=${MESA_BUILD:-$OUT/.mesa}
-  mkdir -p "$M"
-  if [ -n "$CROSS" ]; then
-    if [ -n "${ZLIB_SYSROOT:-}" ]; then PCDIR=$ZLIB_SYSROOT/lib/pkgconfig
-    else PCDIR=/usr/lib/aarch64-linux-gnu/pkgconfig:/usr/share/pkgconfig; fi
-    cat > "$M/cross.txt" <<CROSS
+# Meson's cross file for the Mesa builds, in DIR: XFILE names it, empty on an arm64 host.
+cross_file() {  # DIR
+  XFILE=
+  [ -n "$CROSS" ] || return 0
+  if [ -n "${ZLIB_SYSROOT:-}" ]; then PCDIR=$ZLIB_SYSROOT/lib/pkgconfig
+  else PCDIR=/usr/lib/aarch64-linux-gnu/pkgconfig:/usr/share/pkgconfig; fi
+  cat > "$1/cross.txt" <<CROSS
 [binaries]
 c = 'aarch64-linux-gnu-gcc'
 cpp = 'aarch64-linux-gnu-g++'
@@ -94,10 +94,13 @@ cpu_family = 'aarch64'
 cpu = 'armv8'
 endian = 'little'
 CROSS
-    XFILE="--cross-file $M/cross.txt"
-  else
-    XFILE=
-  fi
+  XFILE="--cross-file $1/cross.txt"
+}
+
+if want mesa; then
+  M=${MESA_BUILD:-$OUT/.mesa}
+  mkdir -p "$M"
+  cross_file "$M"
   # No window system: Turnip's headless WSI (mesa.patch) gives metal2vulkan its VK_KHR_surface.
   [ -f "$M/build/build.ninja" ] || meson setup "$M/build" "$SRC/mesa" $XFILE \
     -Dbuildtype=release -Db_ndebug=true -Dplatforms= -Dgallium-drivers= -Dvideo-codecs= \
@@ -106,6 +109,36 @@ CROSS
     -Dexpat=disabled -Dvalgrind=disabled -Dlibunwind=disabled
   ninja -C "$M/build" src/freedreno/vulkan/libvulkan_freedreno.so
   cp "$M/build/src/freedreno/vulkan/libvulkan_freedreno.so" "$OUT/gpu/lib/"
+fi
+
+# PanVK for Mali on ARM's kbase driver, from the kbase fork of Mesa (gpu/sources.sh). Its
+# shaders are precompiled at build time by mesa_clc, vtn_bindgen2 and panfrost_compile, built
+# for the build machine first (LLVM, clang, libclc and SPIRV-LLVM-Translator). Needs arm64
+# libdrm too: the system's, else Mesa's libdrm subproject. MESA_KBASE_ARGS adds meson options.
+if want panvk; then
+  K=${MESA_KBASE_BUILD:-$OUT/.mesa-kbase}
+  KSRC=${MESA_KBASE_SRC:-$SRC/mesa-kbase}
+  mkdir -p "$K"
+  [ -f "$K/host/build.ninja" ] || meson setup "$K/host" "$KSRC" \
+    -Dbuildtype=release -Dplatforms= -Dgallium-drivers= -Dvulkan-drivers=panfrost -Dvideo-codecs= \
+    -Dmesa-clc=enabled -Dinstall-mesa-clc=true -Dprecomp-compiler=enabled -Dinstall-precomp-compiler=true \
+    -Degl=disabled -Dglx=disabled -Dgles1=disabled -Dgles2=disabled -Dopengl=false -Dgbm=disabled \
+    -Dzstd=disabled -Dxmlconfig=disabled -Dexpat=disabled -Dvalgrind=disabled -Dlibunwind=disabled
+  ninja -C "$K/host" src/compiler/clc/mesa_clc src/compiler/spirv/vtn_bindgen2 \
+    src/panfrost/clc/panfrost_compile
+  mkdir -p "$K/tools"
+  cp "$K/host/src/compiler/clc/mesa_clc" "$K/host/src/compiler/spirv/vtn_bindgen2" \
+    "$K/host/src/panfrost/clc/panfrost_compile" "$K/tools/"
+  cross_file "$K"
+  [ -f "$K/build/build.ninja" ] || PATH="$K/tools:$PATH" meson setup "$K/build" "$KSRC" $XFILE \
+    -Dbuildtype=release -Db_ndebug=true -Dplatforms= -Dgallium-drivers= -Dvideo-codecs= \
+    -Dvulkan-drivers=panfrost -Dmesa-clc=system -Dprecomp-compiler=system -Dllvm=disabled \
+    -Dallow-fallback-for=libdrm \
+    -Degl=disabled -Dglx=disabled -Dgles1=disabled -Dgles2=disabled -Dopengl=false -Dgbm=disabled \
+    -Dzstd=disabled -Dxmlconfig=disabled -Dexpat=disabled -Dvalgrind=disabled -Dlibunwind=disabled \
+    ${MESA_KBASE_ARGS:-}
+  PATH="$K/tools:$PATH" ninja -C "$K/build" src/panfrost/vulkan/libvulkan_panfrost.so
+  cp "$K/build/src/panfrost/vulkan/libvulkan_panfrost.so" "$OUT/gpu/lib/"
 fi
 
 for f in "$OUT"/gpu/lib/*.so "$OUT"/gpu/bin/*; do [ -f "$f" ] && $STRIP "$f"; done
