@@ -33,7 +33,10 @@ jobs:
             | sudo tee /etc/apt/sources.list.d/arm64-ports.sources
           sudo apt-get update -q
           sudo apt-get install -qy --no-install-recommends gcc-aarch64-linux-gnu g++-aarch64-linux-gnu \
-            zlib1g-dev:arm64 ninja-build python3-mako python3-yaml python3-packaging bison flex unzip
+            zlib1g-dev:arm64 ninja-build python3-mako python3-yaml python3-packaging bison flex unzip \
+            libwayland-dev libxkbcommon-dev
+          # reims-vgpu still builds SDL3, whose configure wants Wayland's headers; it loads the
+          # libraries at run time, so the runner's own (amd64) headers do.
           pip install --user 'meson>=1.7'
 
       - uses: actions/setup-go@v5
