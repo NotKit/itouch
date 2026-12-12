@@ -122,6 +122,7 @@ if want panvk; then
   [ -f "$K/host/build.ninja" ] || meson setup "$K/host" "$KSRC" \
     -Dbuildtype=release -Dplatforms= -Dgallium-drivers= -Dvulkan-drivers=panfrost -Dvideo-codecs= \
     -Dmesa-clc=enabled -Dinstall-mesa-clc=true -Dprecomp-compiler=enabled -Dinstall-precomp-compiler=true \
+    -Dallow-fallback-for=libdrm \
     -Degl=disabled -Dglx=disabled -Dgles1=disabled -Dgles2=disabled -Dopengl=false -Dgbm=disabled \
     -Dzstd=disabled -Dxmlconfig=disabled -Dexpat=disabled -Dvalgrind=disabled -Dlibunwind=disabled
   ninja -C "$K/host" src/compiler/clc/mesa_clc src/compiler/spirv/vtn_bindgen2 \
