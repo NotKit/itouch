@@ -2,10 +2,14 @@
 # Builds the iTouch click for arm64: ikernel (NDK), fwprep, the GPU stack (reims-vgpu, gpu-host,
 # Turnip) from the pinned sources in gpu/sources.sh with gpu/patches, iDroid's guest assets from
 # its v0.4 APK, then the app with clickable. The .click is the run's artifact.
+# Releases: a push to main publishes a prerelease build-N (only the last 3 are kept); a vX.Y.Z
+# tag publishes a release.
 name: click
 
 on:
   push:
+    branches: ['**']
+    tags: ['v*']
   pull_request:
   workflow_dispatch:
 
@@ -105,3 +109,32 @@ jobs:
         with:
           name: itouch-arm64-click
           path: build/aarch64-linux-gnu/app/*.click
+
+  release:
+    needs: click
+    if: github.event_name == 'push' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v'))
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: itouch-arm64-click
+          path: out
+      - name: Tagged release
+        if: startsWith(github.ref, 'refs/tags/v')
+        run: gh release create "$GITHUB_REF_NAME" out/*.click --title "iTouch ${GITHUB_REF_NAME#v}" --generate-notes
+      - name: Test build
+        if: github.ref == 'refs/heads/main'
+        run: |
+          tag=build-$GITHUB_RUN_NUMBER
+          gh release create "$tag" out/*.click --prerelease --target "$GITHUB_SHA" \
+            --title "Test build $GITHUB_RUN_NUMBER (${GITHUB_SHA::7})" \
+            --notes "Untested build of main at $GITHUB_SHA. Not a stable release; only the last 3 test builds are kept."
+          # Only the newest 3 test builds stay, so testers do not pick an old one.
+          gh release list --limit 100 --json tagName,isPrerelease,createdAt \
+            --jq '[.[] | select(.isPrerelease and (.tagName | startswith("build-")))] | sort_by(.createdAt) | reverse | .[3:] | .[].tagName' |
+            while read -r old; do gh release delete "$old" --cleanup-tag --yes; done

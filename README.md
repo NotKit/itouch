@@ -10,8 +10,9 @@ Hold three fingers on the screen for the menu (restart, stop, settings, close th
 
 ## Install (testers)
 
-Take `itouch-arm64-click` from a run of the `click` workflow (Actions tab), unzip it, copy the
-`.click` to the phone and install it:
+Take the `.click` from [Releases](https://github.com/NotKit/itouch/releases): a `vX.Y.Z` release,
+or one of the last three test builds of `main` (`build-N`, prereleases). Copy it to the phone and
+install it:
 
     pkcon install-local --allow-untrusted itouch.thekit_*_arm64.click
 
