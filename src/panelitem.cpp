@@ -66,7 +66,9 @@ PanelItem::PanelItem(QQuickItem* parent) : QQuickItem(parent) {
 }
 
 QRectF PanelItem::fitted() const {
+  // Zero-copy frames never come over the panel link, so its size is only a default there.
   QSizeF f = s_link->frameSize();
+  if (s_display && s_display->attached() && !s_display->size().isEmpty()) f = s_display->size();
   QSizeF s = f.scaled(size(), Qt::KeepAspectRatio);
   return QRectF((width() - s.width()) / 2, (height() - s.height()) / 2, s.width(), s.height());
 }

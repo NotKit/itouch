@@ -6,6 +6,7 @@
 // The render thread (PanelItem) samples the buffers as EGLImages and gives them back.
 #pragma once
 #include <QObject>
+#include <QSize>
 
 #include <atomic>
 #include <mutex>
@@ -38,6 +39,10 @@ class DisplaySource : public QObject {
   static void freeBuffer(const Buffer& b);
   void release(int index, uint32_t seq);  // the frame is off the screen
   bool attached() const { return attached_; }
+  QSize size() {  // the buffers' size, empty before the producer asked for any
+    std::lock_guard<std::mutex> l(lock_);
+    return QSize(width_, height_);
+  }
 
  signals:
   void frameReady();
