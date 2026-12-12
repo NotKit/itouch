@@ -112,6 +112,19 @@ void DisplaySource::run() {
   }
 }
 
+// The handle's first dma-buf: Qualcomm's gralloc puts it first, MediaTek's after a
+// gralloc_extra fd that nothing else can import.
+static int dmabufOf(const NativeHandle* nh) {
+  for (int i = 0; i < nh->numFds; i++) {
+    char path[64], link[64] = {};
+    snprintf(path, sizeof path, "/proc/self/fd/%d", nh->data[i]);
+    if (readlink(path, link, sizeof link - 1) > 0 &&
+        (!strncmp(link, "/dmabuf:", 8) || !strncmp(link, "anon_inode:dmabuf", 17)))
+      return nh->data[i];
+  }
+  return nh->numFds > 0 ? nh->data[0] : -1;
+}
+
 bool DisplaySource::allocate(int fd, uint32_t w, uint32_t h, uint32_t format, uint32_t count) {
   if (!ui().ok || count == 0 || count > 8 || w == 0 || h == 0 || w > 8192 || h > 8192) return false;
   std::vector<Buffer> fresh;
@@ -125,7 +138,7 @@ bool DisplaySource::allocate(int fd, uint32_t w, uint32_t h, uint32_t format, ui
   bool ok = fresh.size() == count;
   for (uint32_t i = 0; ok && i < count; i++) {
     auto* nh = *reinterpret_cast<NativeHandle* const*>(static_cast<char*>(fresh[i].anwb) + kAnwbHandle);
-    int dmabuf = nh && nh->numFds > 0 ? nh->data[0] : -1;
+    int dmabuf = nh ? dmabufOf(nh) : -1;
     off_t size = dmabuf >= 0 ? lseek(dmabuf, 0, SEEK_END) : 0;
     uint32_t msg[4] = {kBuffer, i, ui().stride(fresh[i].gb) * 4, uint32_t(size)};
     ok = dmabuf >= 0 && sendWords(fd, msg, 4, dmabuf);
