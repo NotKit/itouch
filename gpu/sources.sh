@@ -15,7 +15,7 @@ set -eu
 IDROID_REPO=https://github.com/tiann/iDroid
 IDROID_REV=35aa1b3df167db7c9553a53da9ffd614036d9fe8
 MESA_KBASE_REPO=https://gitlab.com/NotKit/mesa.git
-MESA_KBASE_REV=72abaa7fab3989eb210c8afdab53cba9af34ab92
+MESA_KBASE_REV=b8f1aa2aba2c0f399c02e1a64d0e9dfbd112794f
 P=$(cd "$(dirname "$0")" && pwd)/patches
 D=${1:?iDroid checkout dir}
 
