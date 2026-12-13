@@ -1,8 +1,24 @@
 diff --git a/crates/metal2vulkan-runtime/src/floor.rs b/crates/metal2vulkan-runtime/src/floor.rs
-index 3c1a6a8..42e72ec 100644
+index 3c1a6a8..0fe00a7 100644
 --- a/crates/metal2vulkan-runtime/src/floor.rs
 +++ b/crates/metal2vulkan-runtime/src/floor.rs
-@@ -687,18 +687,10 @@ pub(crate) const REQUIRED: &[Feature] = &[
+@@ -635,14 +635,13 @@ pub(crate) const REQUIRED: &[Feature] = &[
+     // index reads zeros, answers 0 to its size queries and drops its writes, as Metal's nil
+     // texture does, with no code in the shader.
+     feature!(robustness2.null_descriptor => NullDescriptor),
+-    // The translator's shaders: 8-, 16- and 64-bit integers, 8- and 16-bit values in buffers,
++    // The translator's shaders: 8-, 16- and 64-bit integers, 16-bit values in buffers,
+     // scalar and std430 layout of buffer, uniform and push-constant blocks, and the Vulkan memory
+     // model with device scope for atomics and barriers. Threadgroup memory is implicitly laid
+     // out (plain arrays and scalars), which needs no feature.
+     feature!(core.shader_int16 => ShaderInt16),
+     feature!(vulkan12.shader_int8 => ShaderInt8),
+     feature!(vulkan11.storage_buffer16_bit_access => StorageBuffer16BitAccess),
+-    feature!(vulkan12.storage_buffer8_bit_access => StorageBuffer8BitAccess),
+     feature!(vulkan12.scalar_block_layout => ScalarBlockLayout),
+     feature!(vulkan12.uniform_buffer_standard_layout => UniformBufferStandardLayout),
+     feature!(vulkan12.vulkan_memory_model => VulkanMemoryModel),
+@@ -687,18 +686,10 @@ pub(crate) const REQUIRED: &[Feature] = &[
      // The depth clip mode `Clamp` (`setDepthClipMode:`), a pipeline's depth clamp, the device's
      // own. Vulkan 1.4 and Roadmap 2022 require it of every device.
      feature!(core.depth_clamp => DepthClamp),
@@ -21,7 +37,17 @@ index 3c1a6a8..42e72ec 100644
      // A point drawn at the size its vertex function writes, up to the device's `pointSizeRange`:
      // without it a device draws only points of size 1.0. Vulkan 1.4 and Roadmap 2022 require it
      // of every device.
-@@ -823,6 +815,15 @@ pub(crate) const MIN_LOD_CLAMPS: &[Feature] =
+@@ -779,6 +770,9 @@ pub(crate) const PORTABILITY_STATED: &[Feature] = &[
+ /// The features the runtime uses only where the device reports them. Each answer chooses one of
+ /// two forms; no other feature does.
+ pub(crate) const OPTIONAL: &[Feature] = &[
++    // 8-bit values in buffers: one narrow load or store where reported, else word accesses
++    // and the sub-word store's two atomics (Adreno 6xx has no 8-bit storage).
++    feature!(vulkan12.storage_buffer8_bit_access => StorageBuffer8BitAccess),
+     feature!(vulkan12.shader_float16 => ShaderFloat16),
+     feature!(core.shader_storage_image_read_without_format => ShaderStorageImageReadWithoutFormat),
+     feature!(vulkan12.shader_buffer_int64_atomics => ShaderBufferInt64Atomics),
+@@ -823,6 +817,15 @@ pub(crate) const MIN_LOD_CLAMPS: &[Feature] =
  /// refuses on a device without it (`DrawKind::FillMode`). No answer chooses a second form.
  pub(crate) const FILL_MODES: &[Feature] = &[feature!(core.fill_mode_non_solid => FillModeNonSolid)];
  
@@ -37,7 +63,7 @@ index 3c1a6a8..42e72ec 100644
  /// The feature device creation enables where the device reports it, for a render pipeline's
  /// `alphaToOneEnabled`, which the translator builds in one form, the device's own
  /// `alphaToOneEnable` (each sample's alpha 1 after the coverage is taken), and refuses on a device
-@@ -979,6 +980,7 @@ pub(crate) const ENABLED: &[&[Feature]] = &[
+@@ -979,6 +982,7 @@ pub(crate) const ENABLED: &[&[Feature]] = &[
      MIN_LOD_CLAMPS,
      FILL_MODES,
      ALPHA_TO_ONE,
@@ -45,7 +71,7 @@ index 3c1a6a8..42e72ec 100644
      CLIP_DISTANCES,
      TESS_POINT_SIZES,
      MULTI_VIEWPORTS,
-@@ -1617,6 +1619,7 @@ pub(crate) fn decide(device: &Queried) -> Result<Capabilities, BelowFloor> {
+@@ -1617,6 +1621,7 @@ pub(crate) fn decide(device: &Queried) -> Result<Capabilities, BelowFloor> {
          .chain(MIN_LOD_CLAMPS)
          .chain(FILL_MODES)
          .chain(ALPHA_TO_ONE)
