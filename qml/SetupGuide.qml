@@ -95,8 +95,10 @@ Rectangle {
                 }
                 Check {
                     label: qsTr("Linux kernel")
-                    level: setup.kernelOk ? "ok" : "bad"
-                    detail: setup.kernelRelease + (setup.kernelOk ? "" : qsTr(": needs 5.13 or later"))
+                    level: !setup.kernelOk ? "bad" : setup.kernelUntested ? "warn" : "ok"
+                    detail: setup.kernelRelease + (!setup.kernelOk
+                        ? qsTr(": the processor has pointer authentication, which needs 5.13 or later")
+                        : setup.kernelUntested ? qsTr(": older than iDroid is tested on; some apps may fail") : "")
                 }
                 Check {
                     label: qsTr("Memory")

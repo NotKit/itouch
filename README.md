@@ -20,7 +20,7 @@ The guide checks the phone and then downloads the firmware: ~10.8 GB for the iPh
 ~34 GB free (each image is deleted once unpacked). Unpacking takes about ten minutes, and the
 first boot several more.
 
-Requirements: arm64 with LSE atomics, Linux 5.13+ (5.10 without pointer authentication), 8 GB
+Requirements: arm64 with LSE atomics, Linux 5.13+ where the processor has pointer authentication (any kernel from 5.4 without it; below 5.10 is untested), 8 GB
 of RAM recommended. iOS draws on the GPU only with an Adreno (`/dev/kgsl-3d0`, Turnip);
 otherwise it draws on the processor, slowly. Tested on a OnePlus 11 (UT 26.04).
 

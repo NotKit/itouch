@@ -19,6 +19,7 @@ class Setup : public QObject {
   Q_PROPERTY(QString cpuMissing READ cpuMissing CONSTANT)  // empty: every feature ikernel needs
   Q_PROPERTY(bool kernelOk READ kernelOk CONSTANT)
   Q_PROPERTY(QString kernelRelease READ kernelRelease CONSTANT)
+  Q_PROPERTY(bool kernelUntested READ kernelUntested CONSTANT)  // older than iDroid allows
   Q_PROPERTY(double memoryBytes READ memoryBytes CONSTANT)
   Q_PROPERTY(bool gpuDevice READ gpuDevice CONSTANT)  // Adreno (Turnip) or Mali (PanVK)
   Q_PROPERTY(QString gpuName READ gpuName CONSTANT)
@@ -39,6 +40,7 @@ class Setup : public QObject {
   QString cpuMissing() const { return cpuMissing_; }
   bool kernelOk() const { return kernelOk_; }
   QString kernelRelease() const { return kernelRelease_; }
+  bool kernelUntested() const { return kernelUntested_; }
   double memoryBytes() const { return memory_; }
   bool gpuDevice() const;
   QString gpuName() const;
@@ -62,6 +64,6 @@ class Setup : public QObject {
   void setFlag(const char* name, bool present);
   int device_ = 0;
   QString cpuMissing_, kernelRelease_;
-  bool kernelOk_ = true;
+  bool kernelOk_ = true, kernelUntested_ = false;
   double memory_ = 0;
 };
