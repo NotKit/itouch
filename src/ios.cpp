@@ -2,7 +2,9 @@
 // Copyright (C) 2026 TheKit <thekit@disroot.org>
 #include "ios.h"
 
+#include <QGuiApplication>
 #include <QProcess>
+#include <QScreen>
 
 #include "paths.h"
 
@@ -30,6 +32,20 @@ void Ios::setPanelOn(bool on) {
   }
 }
 
+// The Mac's panel (ikernel --panel WxH@PPI): this screen turned landscape, as iDroid's
+// Device.macPanelGeometry. At most 2560 wide, even sizes; 1920x1080 below 1280x720.
+static QString macPanel() {
+  const QScreen* s = QGuiApplication::primaryScreen();
+  if (!s) return QStringLiteral("1920x1080@416");
+  const QSize px = s->size() * s->devicePixelRatio();
+  int w = qMax(px.width(), px.height()), h = qMin(px.width(), px.height());
+  if (w < 1280 || h < 720) w = 1920, h = 1080;
+  if (w > 2560) h = qRound(h * (2560.0 / w)), w = 2560;
+  w &= ~1, h &= ~1;
+  const int dpi = qRound(s->physicalDotsPerInch());
+  return QStringLiteral("%1x%2@%3").arg(w).arg(h).arg(dpi >= 120 && dpi <= 1000 ? dpi : 416);
+}
+
 void Ios::run(const QStringList& args) {
   // Detached: the system outlives this window (Lomiri may stop or close it).
   QProcess p;
@@ -40,6 +56,7 @@ void Ios::run(const QStringList& args) {
     env.insert(QStringLiteral("ITOUCH_APP"), paths::app());
     env.insert(QStringLiteral("ITOUCH_DATA"), paths::data());
   }
+  env.insert(QStringLiteral("ITOUCH_MAC_PANEL"), macPanel());
   // Not the app's: Lomiri's app environment is no business of iOS's processes.
   env.remove(QStringLiteral("LD_LIBRARY_PATH"));
   env.remove(QStringLiteral("QML2_IMPORT_PATH"));

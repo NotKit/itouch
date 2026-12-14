@@ -2,7 +2,8 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Copyright (C) 2026 TheKit <thekit@disroot.org>
 #
-# Boots iOS under ikernel on Ubuntu Touch, as iDroid's Kernel.boot and GuestFiles.install do.
+# Boots iOS (or the iPad's, the watch's or the Mac's system) under ikernel on Ubuntu Touch, as
+# iDroid's Kernel.boot and GuestFiles.install do.
 #   boot.sh [ikernel options]    |   boot.sh stop
 #
 # Two layouts. The click (iTouch): ITOUCH_APP is the installed click, ITOUCH_DATA the app's
@@ -34,13 +35,30 @@ if [ "${1:-}" = stop ]; then stop; exit 0; fi
 stop
 [ -e "$R/sbin/launchd" ] || { echo "no system in $R" >&2; exit 1; }
 
-mkdir -p "$R/Library/Audio/Plug-Ins/HAL" "$R/usr/libexec"
-cp -r "$ASSETS/audio/iDroidAudio.driver" "$R/Library/Audio/Plug-Ins/HAL/"
-cp "$ASSETS"/daemons/* "$R/usr/libexec/" && chmod 755 "$R"/usr/libexec/idroid-*
+# The device the root is (the guide's choice, files/device in iDroid); none: the iPhone.
+DEVICE=$(cat device 2>/dev/null)
+case "$DEVICE" in
+  MacBook*) KIND=mac ;;
+  Watch*) KIND=watch ;;
+  *) KIND=ios ;;
+esac
+export ITOUCH_KIND=$KIND
+
+# iDroid's guest files, as its GuestFiles.install: the speaker's driver and its daemons are
+# built for iOS or for macOS; a watch takes neither.
+if [ $KIND != watch ]; then
+  SUF=; [ $KIND = mac ] && SUF=-mac
+  rm -rf "$R/Library/Audio/Plug-Ins/HAL/iDroidAudio.driver"
+  mkdir -p "$R/Library/Audio/Plug-Ins/HAL" "$R/usr/libexec"
+  cp -r "$ASSETS/audio$SUF/iDroidAudio.driver" "$R/Library/Audio/Plug-Ins/HAL/"
+  cp "$ASSETS/daemons$SUF"/* "$R/usr/libexec/" && chmod 755 "$R"/usr/libexec/idroid-*
+fi
 "$FWPREP" job -root "$R" > fwprep-job.log 2>&1 || echo "fwprep job failed"
+# The IOKit registry of this fwprep, made again where an older one made it.
+"$FWPREP" registry -root "$R" > fwprep-registry.log 2>&1 || echo "fwprep registry failed"
 
 P="$R/private/var/Managed Preferences/mobile/.GlobalPreferences.plist"
-if ! grep -qs CAEnableDeepFramebuffer "$P"; then
+if [ $KIND = ios ] && ! grep -qs CAEnableDeepFramebuffer "$P"; then
   mkdir -p "$(dirname "$P")"
   printf '%s\n' '<?xml version="1.0" encoding="UTF-8"?>' \
     '<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">' \
@@ -48,15 +66,19 @@ if ! grep -qs CAEnableDeepFramebuffer "$P"; then
 fi
 
 Z=$(timedatectl show -p Timezone --value 2>/dev/null)
-if [ -n "$Z" ] && [ -f "$R/usr/share/zoneinfo.default/$Z" ]; then
+if [ $KIND != watch ] && [ -n "$Z" ] && [ -f "$R/usr/share/zoneinfo.default/$Z" ]; then
   mkdir -p "$R/private/var/db/timezone"
   ln -sfn "/var/db/timezone/zoneinfo/$Z" "$R/private/var/db/timezone/localtime"
+  # macOS's menu bar reads /etc/localtime, a link of its own.
+  [ $KIND = mac ] && ln -sfn "/var/db/timezone/zoneinfo/$Z" "$R/private/etc/localtime"
 fi
 
-# The Metal driver iOS loads for the GPU's accelerator (iDroid's bundle).
-if [ -d "$ASSETS/reims-graphics.bundle" ]; then
+# The Metal driver the system loads for the GPU's accelerator (iDroid's bundle, one a kind).
+B="$ASSETS/gpu-$KIND/reims-graphics.bundle"
+[ $KIND = ios ] && B="$ASSETS/reims-graphics.bundle"
+if [ -d "$B" ]; then
   rm -rf "$R/System/Library/Extensions/reims-graphics.bundle"
-  cp -r "$ASSETS/reims-graphics.bundle" "$R/System/Library/Extensions/"
+  cp -r "$B" "$R/System/Library/Extensions/"
 fi
 
 # In a scope of its own with a memory ceiling: past it iOS's daemons get killed and

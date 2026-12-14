@@ -16,7 +16,14 @@ else
 fi
 cd "$D" || exit 1
 SOCK=@ios-ikernel.gpu
+KIND=${ITOUCH_KIND:-ios}
 set --
+# The Mac draws a landscape panel the size of this screen (Ios::macPanel), gpu-host likewise.
+MODE=
+if [ "$KIND" = mac ]; then
+  PANEL=${ITOUCH_MAC_PANEL:-1920x1080@416}
+  MODE="--mode ${PANEL%@*}"
+fi
 # The Vulkan driver: Turnip on Adreno (KGSL), PanVK on Mali (ARM's kbase driver); none, the CPU.
 VKDRV=
 if [ -e /dev/kgsl-3d0 ]; then
@@ -41,25 +48,28 @@ if [ ! -e no-gpu ] && [ -n "$VKDRV" ] && [ -x "$GPU/bin/gpu-host" ]; then
       IKDISPLAY_LAYER_SO="$GPU/layer/libVkLayer_ikdisplay.so"
   fi
   env LD_LIBRARY_PATH="$GPU/lib" VK_ICD_FILENAMES="$ICD" VK_DRIVER_FILES="$ICD" TU_DEBUG=noubwc \
-    TMPDIR="$D/gpu/tmp" "$GPU/bin/gpu-host" -v $DISPLAY_ARGS "$SOCK" > gpu-host.log 2>&1 &
+    TMPDIR="$D/gpu/tmp" "$GPU/bin/gpu-host" -v $DISPLAY_ARGS $MODE "$SOCK" > gpu-host.log 2>&1 &
   G=$!
   i=0
   while [ $i -lt 150 ] && kill -0 $G 2>/dev/null && ! grep -q "listening on" gpu-host.log; do
     sleep 0.1; i=$((i + 1))
   done
   if grep -q "listening on" gpu-host.log; then
-    # What iDroid's Gpu.options gives a GPU boot.
+    # What iDroid's Gpu.options gives a GPU boot (the Mac keeps its precompiled pipelines).
     set -- --gpu "$SOCK" --gpu-not cameracaptured \
-      --guest-env CA_DISABLE_PRECOMPILED_PIPELINES=1 --guest-env CA_DISABLE_COMPRESSED_CG_IMAGES=1 \
-      --guest-env RB_DISABLE_GPU=1 --guest-env CA_DISABLE_COMPUTE_BLUR=1 \
-      --guest-env CA_DISABLE_BACKDROP_COMPUTE=1
+      --system-env RB_DISABLE_GPU=1 --system-env CA_DISABLE_COMPUTE_BLUR=1 \
+      --system-env CA_DISABLE_BACKDROP_COMPUTE=1
+    [ "$KIND" = mac ] || set -- "$@" --system-env CA_DISABLE_PRECOMPILED_PIPELINES=1 \
+      --system-env CA_DISABLE_COMPRESSED_CG_IMAGES=1
     echo "ios-run: drawing on the GPU"
   else
     kill $G 2>/dev/null
     echo "ios-run: no GPU host (gpu-host.log), drawing on the CPU"
   fi
 fi
-[ $# -eq 0 ] && set -- --guest-env CA_DISABLE_ASYNCHRONOUS=1
+# On the CPU iOS's backboardd can abort going Home without this (iDroid's Kernel.boot).
+[ $# -eq 0 ] && [ "$KIND" = ios ] && set -- --system-env CA_DISABLE_ASYNCHRONOUS=1
+[ "$KIND" = mac ] && set -- --panel "$PANEL" --touch-rotate 0 "$@"
 unset VK_ADD_LAYER_PATH VK_INSTANCE_LAYERS IKDISPLAY_LAYER_SO PAN_I_WANT_A_BROKEN_VULKAN_DRIVER
 # The phone's battery for iOS's powerd (sysfs, ikbattery.c); it connects once ikernel listens.
 if [ -x "$IKBATTERY" ]; then

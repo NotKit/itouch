@@ -16,9 +16,14 @@ install it:
 
     pkcon install-local --allow-untrusted itouch.thekit_*_arm64.click
 
-The guide checks the phone and then downloads the firmware: ~10.8 GB for the iPhone build, with
-~34 GB free (each image is deleted once unpacked). Unpacking takes about ten minutes, and the
-first boot several more.
+The guide checks the phone, asks which device to be (iPhone 14, iPad mini 6, MacBook Air M1 or
+Apple Watch Series 9, as in iDroid) and then downloads that firmware: ~10.8 GB for the iPhone or
+iPad build with ~34 GB free, ~13.7 GB for macOS with ~42 GB free (each image is deleted once
+unpacked). Unpacking takes about ten minutes, and the first boot several more.
+
+macOS (an experiment, as in iDroid) draws a landscape desktop the size of the screen; on a phone
+held upright the window shows it turned a quarter clockwise. Touches work as a touchscreen, a
+hardware keyboard's keys and a scroll wheel go through as well.
 
 Requirements: arm64 with LSE atomics, Linux 5.13+ where the processor has pointer authentication (any kernel from 5.4 without it; below 5.10 is untested), 8 GB
 of RAM recommended. iOS draws on the GPU only with an Adreno (`/dev/kgsl-3d0`, Turnip);
@@ -44,7 +49,7 @@ above.
 | `VK_LAYER_UT_ikdisplay` | `gpu/display-layer`: gpu-host's swapchain over ikpanel's gralloc buffers | `lib/itouch/gpu/layer/` |
 | `ikbattery` | `helpers/`: sysfs to ikernel's battery link | `bin/` |
 | `ikdnsproxyd` | `helpers/`: netd's DNS protocol, answered by UT's resolver (`--dns-socket`) | `bin/` |
-| audio driver, iDroid's daemons, `reims-graphics.bundle` | iDroid v0.4's APK (Apple-toolchain builds, `gpu/fetch-idroid.sh`) | `share/itouch/assets/` |
+| audio driver, iDroid's daemons, `reims-graphics.bundle` (iOS, macOS and watchOS builds) | iDroid v0.8's APK (Apple-toolchain builds, `gpu/fetch-idroid.sh`) | `share/itouch/assets/` |
 | `boot.sh`, `ios-run.sh` | `data/` | `share/itouch/` |
 
 Everything iTouch writes goes to `~/.local/share/itouch.thekit`. That covers `root/`, `firmware/`,
