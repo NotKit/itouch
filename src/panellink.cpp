@@ -8,7 +8,8 @@
 #include <cstring>
 
 namespace {
-constexpr quint32 kNoPictures = 0x504e4449, kFrame = 0x42464449, kPower = 0x57504449, kTouch = 0x43544449, kKey = 0x594B4449;
+constexpr quint32 kNoPictures = 0x504e4449, kFrame = 0x42464449, kPower = 0x57504449, kTouch = 0x43544449, kKey = 0x594B4449,
+                  kSensorRate = 0x52534449;
 
 void put32(QByteArray& b, quint32 v) {
   char c[4];
@@ -71,6 +72,8 @@ void PanelLink::onReadyRead() {
       head_.clear();
       if (magic == kPower) {
         emit powerChanged(a != 0);
+      } else if (magic == kSensorRate) {
+        // The motion sensors iOS wants: this client has none to give.
       } else if (magic == kFrame && a && b && a <= 8192 && b <= 8192) {
         w_ = a, h_ = b, seq_ = c;
         if (body_.size() != qsizetype(a) * b * 4) body_.resize(qsizetype(a) * b * 4);
