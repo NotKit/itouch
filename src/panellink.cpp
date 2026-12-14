@@ -9,7 +9,7 @@
 
 namespace {
 constexpr quint32 kNoPictures = 0x504e4449, kFrame = 0x42464449, kPower = 0x57504449, kTouch = 0x43544449, kKey = 0x594B4449,
-                  kSensorRate = 0x52534449;
+                  kWheel = 0x52434449, kSensorRate = 0x52534449;
 
 void put32(QByteArray& b, quint32 v) {
   char c[4];
@@ -129,9 +129,17 @@ void PanelLink::sendTouch(int finger, int phase, float x, float y) {
   write(b);
 }
 
-void PanelLink::sendKey(int usage, bool down) {
+void PanelLink::sendKey(int usage, bool down) { sendHidKey(0x0C, usage, down); }
+
+void PanelLink::sendHidKey(int page, int usage, bool down) {
   QByteArray b;
-  put32(b, kKey), put32(b, 0x0C), put32(b, quint32(usage)), put32(b, down ? 1 : 0), put32(b, 0);
+  put32(b, kKey), put32(b, quint32(page)), put32(b, quint32(usage)), put32(b, down ? 1 : 0), put32(b, 0);
+  write(b);
+}
+
+void PanelLink::sendWheel(float dy, float dx) {
+  QByteArray b;
+  put32(b, kWheel), putF(b, dy), putF(b, dx), put32(b, 0), put32(b, 0);
   write(b);
 }
 

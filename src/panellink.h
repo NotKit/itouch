@@ -21,7 +21,9 @@ class PanelLink : public QObject {
  public slots:
   void start();
   void sendTouch(int finger, int phase, float x, float y);
-  void sendKey(int usage, bool down);
+  void sendKey(int usage, bool down);                // the consumer page: volume, power
+  void sendHidKey(int page, int usage, bool down);   // any HID page (0x07: a keyboard's)
+  void sendWheel(float dy, float dx);                // a scroll wheel's turn, notches * 3
   void setHostPictures(bool take);  // IDNP: whether to take pictures the display shows itself
 
  signals:

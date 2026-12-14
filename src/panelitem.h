@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 TheKit <thekit@disroot.org>
-// Shows the panel's frames, fitted to the item, and sends touches and the volume keys.
+// Shows the panel's frames, fitted to the item (a landscape panel on a portrait screen turned a
+// quarter clockwise, the Mac's), and sends touches, keys and the scroll wheel.
 #pragma once
 
 #include <atomic>
@@ -36,8 +37,11 @@ class PanelItem : public QQuickItem {
   void mouseReleaseEvent(QMouseEvent* e) override;
   void keyPressEvent(QKeyEvent* e) override;
   void keyReleaseEvent(QKeyEvent* e) override;
+  void wheelEvent(QWheelEvent* e) override;
 
  private:
+  QSizeF frame() const;
+  bool turned() const;  // the panel is shown a quarter turn clockwise
   QRectF fitted() const;
   QPointF norm(const QPointF& p) const;
   void touch(int finger, int phase, const QPointF& p);

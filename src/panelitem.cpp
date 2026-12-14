@@ -6,6 +6,7 @@
 
 #include <QQuickWindow>
 #include <QSGSimpleTextureNode>
+#include <QSGTransformNode>
 
 #include "displaysource.h"
 #include "panellink.h"
@@ -65,17 +66,31 @@ PanelItem::PanelItem(QQuickItem* parent) : QQuickItem(parent) {
   });
 }
 
-QRectF PanelItem::fitted() const {
+QSizeF PanelItem::frame() const {
   // Zero-copy frames never come over the panel link, so its size is only a default there.
   QSizeF f = s_link->frameSize();
   if (s_display && s_display->attached() && !s_display->size().isEmpty()) f = s_display->size();
+  return f;
+}
+
+bool PanelItem::turned() const {
+  const QSizeF f = frame();
+  return f.width() > f.height() && width() < height();
+}
+
+// Where the panel is in the item, as the screen sees it (turned: its sides swapped).
+QRectF PanelItem::fitted() const {
+  QSizeF f = frame();
+  if (turned()) f.transpose();
   QSizeF s = f.scaled(size(), Qt::KeepAspectRatio);
   return QRectF((width() - s.width()) / 2, (height() - s.height()) / 2, s.width(), s.height());
 }
 
 QPointF PanelItem::norm(const QPointF& p) const {
   QRectF r = fitted();
-  return QPointF(qBound(0.0, (p.x() - r.x()) / r.width(), 1.0), qBound(0.0, (p.y() - r.y()) / r.height(), 1.0));
+  QPointF n((p.x() - r.x()) / r.width(), (p.y() - r.y()) / r.height());
+  if (turned()) n = QPointF(n.y(), 1.0 - n.x());  // the panel's top is the screen's right side
+  return QPointF(qBound(0.0, n.x(), 1.0), qBound(0.0, n.y(), 1.0));
 }
 
 void PanelItem::pollReleases(bool all) {
@@ -187,7 +202,8 @@ QSGNode* PanelItem::updatePaintNode(QSGNode* old, UpdatePaintNodeData*) {
     if (lastRender_ && t - lastRender_ > gapMax_) gapMax_ = t - lastRender_;
     lastRender_ = t;
   }
-  auto* node = static_cast<QSGSimpleTextureNode*>(old);
+  auto* root = static_cast<QSGTransformNode*>(old);
+  auto* node = root ? static_cast<QSGSimpleTextureNode*>(root->firstChild()) : nullptr;
   QSGTexture* show = nullptr;
   QImage img = s_link->takeFrame(nullptr);
   const bool display = s_display && updateDisplay(&show);
@@ -200,21 +216,33 @@ QSGNode* PanelItem::updatePaintNode(QSGNode* old, UpdatePaintNodeData*) {
     show = panelTexture_;
   }
   if (!show) {
-    delete node;
+    delete root;  // and its child
     return nullptr;
   }
-  if (!node) {
+  if (!root) {
+    root = new QSGTransformNode;
     node = new QSGSimpleTextureNode;
     node->setOwnsTexture(false);
     node->setFiltering(QSGTexture::Linear);
+    root->appendChildNode(node);
   }
   node->setTexture(show);
-  node->setRect(fitted());
+  const QRectF r = fitted();
+  QMatrix4x4 m;
+  if (turned()) {
+    // Drawn landscape at the origin, then turned so that its top runs down the right side.
+    m.translate(float(r.right()), float(r.top()));
+    m.rotate(90, 0, 0, 1);
+    node->setRect(0, 0, r.height(), r.width());
+  } else {
+    node->setRect(r);
+  }
+  root->setMatrix(m);
   if (!hasFrame_) {
     hasFrame_ = true;
     QMetaObject::invokeMethod(this, "hasFrameChanged", Qt::QueuedConnection);
   }
-  return node;
+  return root;
 }
 
 void PanelItem::touch(int finger, int phase, const QPointF& p) {
@@ -269,21 +297,51 @@ void PanelItem::mousePressEvent(QMouseEvent* e) {
 void PanelItem::mouseMoveEvent(QMouseEvent* e) { touch(0, 1, e->localPos()); }
 void PanelItem::mouseReleaseEvent(QMouseEvent* e) { touch(0, 2, e->localPos()); }
 
+// A keyboard's key, evdev's code to the HID keyboard page's usage (0: none).
+static int hidUsage(quint32 evdev) {
+  static const unsigned char kUsage[128] = {
+      0,    0x29, 0x1E, 0x1F, 0x20, 0x21, 0x22, 0x23, 0x24, 0x25, 0x26, 0x27, 0x2D, 0x2E, 0x2A, 0x2B,  // 0-15
+      0x14, 0x1A, 0x08, 0x15, 0x17, 0x1C, 0x18, 0x0C, 0x12, 0x13, 0x2F, 0x30, 0x28, 0xE0, 0x04, 0x16,  // 16-31
+      0x07, 0x09, 0x0A, 0x0B, 0x0D, 0x0E, 0x0F, 0x33, 0x34, 0x35, 0xE1, 0x31, 0x1D, 0x1B, 0x06, 0x19,  // 32-47
+      0x05, 0x11, 0x10, 0x36, 0x37, 0x38, 0xE5, 0x55, 0xE2, 0x2C, 0x39, 0x3A, 0x3B, 0x3C, 0x3D, 0x3E,  // 48-63
+      0x3F, 0x40, 0x41, 0x42, 0x43, 0x53, 0x47, 0x5F, 0x60, 0x61, 0x56, 0x5C, 0x5D, 0x5E, 0x57, 0x59,  // 64-79
+      0x5A, 0x5B, 0x62, 0x63, 0,    0,    0x64, 0x44, 0x45, 0,    0,    0,    0,    0,    0,    0,     // 80-95
+      0x58, 0xE4, 0x54, 0x46, 0xE6, 0,    0x4A, 0x52, 0x4B, 0x50, 0x4F, 0x4D, 0x51, 0x4E, 0x49, 0x4C,  // 96-111
+      0,    0,    0,    0,    0,    0,    0x67, 0,    0x48, 0,    0,    0,    0,    0xE3, 0xE7, 0x65,  // 112-127
+  };
+  return evdev < 128 ? kUsage[evdev] : 0;
+}
+
 bool PanelItem::key(QKeyEvent* e, bool down) {
-  int usage = 0;
+  int page = 0x0C, usage = 0;
   switch (e->key()) {
     case Qt::Key_VolumeUp: usage = 0xE9; break;
     case Qt::Key_VolumeDown: usage = 0xEA; break;
     case Qt::Key_PowerOff:
     case Qt::Key_PowerDown: usage = 0x30; break;
-    default: return false;
+    default:
+      // Wayland's key codes are evdev's plus 8.
+      page = 0x07;
+      usage = e->nativeScanCode() > 8 ? hidUsage(e->nativeScanCode() - 8) : 0;
+      if (!usage) return false;
   }
-  if (e->isAutoRepeat()) return true;
-  QMetaObject::invokeMethod(s_link, "sendKey", Qt::QueuedConnection, Q_ARG(int, usage), Q_ARG(bool, down));
+  if (e->isAutoRepeat()) return true;  // the system repeats a held key itself
+  QMetaObject::invokeMethod(s_link, "sendHidKey", Qt::QueuedConnection, Q_ARG(int, page), Q_ARG(int, usage),
+                            Q_ARG(bool, down));
   return true;
 }
 void PanelItem::keyPressEvent(QKeyEvent* e) { e->setAccepted(key(e, true)); }
 void PanelItem::keyReleaseEvent(QKeyEvent* e) { e->setAccepted(key(e, false)); }
+
+// A notch (120) is 3 of the link's units, as iDroid scales Android's scroll axes; up is positive.
+void PanelItem::wheelEvent(QWheelEvent* e) {
+  QPoint a = e->angleDelta();
+  if (turned()) a = QPoint(a.y(), -a.x());
+  const float dy = a.y() / 40.0f, dx = -a.x() / 40.0f;
+  if (dy != 0 || dx != 0)
+    QMetaObject::invokeMethod(s_link, "sendWheel", Qt::QueuedConnection, Q_ARG(float, dy), Q_ARG(float, dx));
+  e->accept();
+}
 
 void PanelItem::pressSide() {
   for (bool down : {true, false})
