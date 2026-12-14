@@ -6,14 +6,14 @@
 # gpu/patches/idroid.patch (gpu-host without Android's display, fwprep FWPREP_DROP_IMAGES)
 # and ikernel-dns-socket.patch (ikernel --dns-socket: netd's protocol off /dev/socket), then iDroid's own scripts/gpu-sources.sh (reims-vgpu, metal2vulkan, mesa at their pinned
 # commits with iDroid's patches), then our reims-vgpu.patch (linux-headless window, the copy
-# notice on Linux), mesa.patch (Turnip's headless WSI) and metal2vulkan.patch (tessellation and
-# ViewportIndex where the GPU has them: PanVK lacks both). Last, the kbase fork of Mesa for PanVK
+# notice on Linux), mesa.patch (Turnip's headless WSI) and metal2vulkan.patch (tessellation where
+# the GPU has it: PanVK lacks it). Last, the kbase fork of Mesa for PanVK
 # on Mali (work/src/mesa-kbase).
 #
 #   gpu/sources.sh DIR      DIR: where iDroid goes (made if missing; an existing one is kept)
 set -eu
 IDROID_REPO=https://github.com/tiann/iDroid
-IDROID_REV=35aa1b3df167db7c9553a53da9ffd614036d9fe8
+IDROID_REV=0c3af75cfee9f7df4b656a74dd834f11918e8b25
 MESA_KBASE_REPO=https://gitlab.com/NotKit/mesa.git
 MESA_KBASE_REV=b8f1aa2aba2c0f399c02e1a64d0e9dfbd112794f
 P=$(cd "$(dirname "$0")" && pwd)/patches

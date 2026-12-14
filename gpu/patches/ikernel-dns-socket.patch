@@ -1,16 +1,16 @@
 diff --git a/kernel/bsd_net.cpp b/kernel/bsd_net.cpp
-index 0cbe7f2..73b61a0 100644
+index c1c48b2f5c96c9e3b291b6e90399cf1aec90ea7e..0868fd891b57a42ab3933a3f04ac4e519da3d78b 100644
 --- a/kernel/bsd_net.cpp
 +++ b/kernel/bsd_net.cpp
-@@ -25,6 +25,7 @@
+@@ -45,6 +45,7 @@
  #include "vm.h"
  
  namespace idroid { extern char g_exe_path[1024]; }
 +namespace idroid::trap { const char* g_dns_socket = "/dev/socket/dnsproxyd"; }
  
  namespace idroid::trap {
- namespace {
-@@ -453,7 +454,10 @@ Sys resolve4(const uint64_t* a) {
+ bool net_lo_reconnect(int fd);
+@@ -2261,7 +2262,10 @@ Sys resolve4(const uint64_t* a) {
    timeval tv{5, 0};
    setsockopt(fd, SOL_SOCKET, SO_SNDTIMEO, &tv, sizeof tv);
    setsockopt(fd, SOL_SOCKET, SO_RCVTIMEO, &tv, sizeof tv);
@@ -23,10 +23,10 @@ index 0cbe7f2..73b61a0 100644
    int n = snprintf(query, sizeof query, "getaddrinfo %.*s ^ 0 2 1 6 0", int(a[5]), name) + 1;
    char status[4];
 diff --git a/kernel/main.cpp b/kernel/main.cpp
-index fdbfe1a..59dda7d 100644
+index 6f1fb04f466cf2bcdcc575e02dfa906b16890a68..bda9782f499d1c95ab8fb739715158b92827a843 100644
 --- a/kernel/main.cpp
 +++ b/kernel/main.cpp
-@@ -29,6 +29,7 @@
+@@ -37,6 +37,7 @@
  #include "vm.h"
  
  using namespace idroid;
@@ -34,19 +34,19 @@ index fdbfe1a..59dda7d 100644
  
  namespace idroid {
  char g_exe_path[1024];
-@@ -40,7 +41,7 @@ void usage() {
+@@ -48,7 +49,7 @@ void usage() {
    fprintf(stderr,
            "usage: ikernel --root DIR [--log trap,missing,load,vm,path] [-e KEY=VALUE]... "
-           "[--panel-port N] [--refresh HZ] [--gpu SOCKET | --gpu-record FILE] [--gpu-not PROGRAM]... "
--          "[--scratch DIR] [--battery-socket PATH] "
-+          "[--scratch DIR] [--battery-socket PATH] [--dns-socket PATH] "
+           "[--phone-display WxH@SCALE] [--panel-port N] [--panel WxH[@PPI]] [--touch-rotate DEG] [--refresh HZ] [--gpu SOCKET | --gpu-record FILE] [--gpu-not PROGRAM]... [--gpu-only PROGRAM]... "
+-          "[--scratch DIR] [--battery-socket PATH] [--torch-socket PATH] [--wifi-socket PATH] "
++          "[--scratch DIR] [--battery-socket PATH] [--torch-socket PATH] [--wifi-socket PATH] [--dns-socket PATH] "
            "/guest/program [args...]\n");
    exit(2);
  }
-@@ -115,6 +116,7 @@ int main(int argc, char** argv) {
-     else if (!strcmp(argv[i], "--pid") && i + 1 < argc) first_pid = atoi(argv[++i]);
-     else if (!strcmp(argv[i], "--panel-port") && i + 1 < argc) hostlink::g_port = atoi(argv[++i]);
-     else if (!strcmp(argv[i], "--battery-socket") && i + 1 < argc) battery_socket = argv[++i];
+@@ -145,6 +146,7 @@ int main(int argc, char** argv) {
+     }
+     else if (!strcmp(argv[i], "--torch-socket") && i + 1 < argc) torch_socket = argv[++i];
+     else if (!strcmp(argv[i], "--wifi-socket") && i + 1 < argc) wifi_socket = argv[++i];
 +    else if (!strcmp(argv[i], "--dns-socket") && i + 1 < argc) trap::g_dns_socket = argv[++i];
      else if (!strcmp(argv[i], "--refresh") && i + 1 < argc) {
        // The panel's refresh rate. The framebuffer here reports no timing, so Core Animation

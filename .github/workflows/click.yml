@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Builds the iTouch click for arm64: ikernel (NDK), fwprep, the GPU stack (reims-vgpu, gpu-host,
 # Turnip) from the pinned sources in gpu/sources.sh with gpu/patches, iDroid's guest assets from
-# its v0.4 APK, then the app with clickable. The .click is the run's artifact.
+# its v0.8 APK, then the app with clickable. The .click is the run's artifact.
 # Releases: a push to main publishes a prerelease build-N (only the last 3 are kept); a vX.Y.Z
 # tag publishes a release.
 name: click
@@ -102,7 +102,7 @@ jobs:
           name: prebuilt
           path: prebuilt
       - name: Executable bits (artifacts drop them)
-        run: chmod +x prebuilt/bin/* prebuilt/gpu/bin/* prebuilt/assets/daemons/*
+        run: chmod +x prebuilt/bin/* prebuilt/gpu/bin/* prebuilt/assets/daemons*/*
       - name: Clickable
         run: |
           pipx install clickable-ut

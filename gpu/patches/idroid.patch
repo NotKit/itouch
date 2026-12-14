@@ -1,8 +1,8 @@
 diff --git a/gpu/host/gpu-host.cpp b/gpu/host/gpu-host.cpp
-index a5ac6042bf25efa817437398f1d4bc68e11ccf12..55d14676730ccae7a98717da51eb9bcf2e90759b 100644
+index 204e75501da92806e08cdaeba5b2a2684cbb9d20..1644c58b9c13411e8d1f0bd6c3a865bccaac5dd2 100644
 --- a/gpu/host/gpu-host.cpp
 +++ b/gpu/host/gpu-host.cpp
-@@ -87,7 +87,41 @@
+@@ -94,7 +94,41 @@
  
  #include "gpu_link.h"
  
@@ -41,21 +41,40 @@ index a5ac6042bf25efa817437398f1d4bc68e11ccf12..55d14676730ccae7a98717da51eb9bcf
 +  uint32_t size_[2] = {0, 0};
 +};
 +#endif
+ #include "frame_hint.hpp"
  
  // SIGUSR2: every thread's frames (module + offset), for a call that never comes back from the
- // library or the driver. Each thread writes its own, one at a time.
 diff --git a/tools/fwprep/install.go b/tools/fwprep/install.go
-index 9ccd69d5596daa256d11dc64ac41d149324d8d70..4b319fa3147d66fbec8882790a13fa8b752101df 100644
+index 7946ff02a4d94d36715d25e0dde016fe4a6ba75a..cb5befdc1e7e25125984169a90935202437d177a 100644
 --- a/tools/fwprep/install.go
 +++ b/tools/fwprep/install.go
-@@ -127,6 +127,10 @@ func install(args []string) error {
+@@ -214,6 +214,13 @@ func install(args []string) error {
  	if err != nil {
  		return fmt.Errorf("system volume: %w", err)
  	}
 +	// Low-space hosts: drop each image once it is unpacked.
-+	if os.Getenv("FWPREP_DROP_IMAGES") != "" && !*local {
-+		os.Remove(img(fw.systemImage))
++	drop := func(name string) {
++		if os.Getenv("FWPREP_DROP_IMAGES") != "" && !*local {
++			os.Remove(img(name))
++		}
 +	}
++	drop(fw.systemImage)
  
  	// The OS cryptex, where the System volume's System/Cryptexes/OS points, and the shared
  	// cache in it; without one the cache is on the System volume.
+@@ -235,6 +242,7 @@ func install(args []string) error {
+ 		if err != nil {
+ 			return fmt.Errorf("OS cryptex: %w", err)
+ 		}
++		drop(fw.cryptexImage)
+ 		cacheDir = filepath.Join(cryptexRoot, cryptexCache)
+ 		if *device == macDevice {
+ 			linkDir := filepath.Join(*root, "System/Cryptexes")
+@@ -259,6 +267,7 @@ func install(args []string) error {
+ 			if err != nil {
+ 				return fmt.Errorf("App cryptex: %w", err)
+ 			}
++			drop(fw.appCryptexImage)
+ 			if *device == macDevice {
+ 				linkDir := filepath.Join(*root, "System/Cryptexes")
+ 				if err := os.MkdirAll(linkDir, 0o755); err != nil {

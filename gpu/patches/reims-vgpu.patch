@@ -11,7 +11,7 @@ index e5725f9fa89db1de0f1b416199893d847192ad9c..9ceb26798b5b0c3d0d33789114cbb624
  [dependencies]
  reims-vgpu.workspace = true
 diff --git a/crates/reims-vgpu-c/src/window.rs b/crates/reims-vgpu-c/src/window.rs
-index 0a9482c1ba6adcf4e87af5465536dffc77b6e0a7..bf99278225390b4e24c025f44788a38ce2008b4a 100644
+index cd5cea0b5bb22aead9486c5cedd04bed9b763bfa..83b3ae6f1884545f849850655dbd4f15b98b96da 100644
 --- a/crates/reims-vgpu-c/src/window.rs
 +++ b/crates/reims-vgpu-c/src/window.rs
 @@ -309,14 +309,14 @@ pub(crate) fn window_callbacks(t: &Arc<Table>, c: &RvgWindowCallbacks) -> Window
@@ -73,7 +73,7 @@ index b77bd3a7c3c321808d98b3402b28d53568cbf497..bd573b2ef968f23dbc00989ce1d119be
  # The window's AppKit side (`native/macos.rs`): AppKit, Core Animation, CoreGraphics and Carbon.
  [target.'cfg(target_os = "macos")'.dependencies]
 diff --git a/crates/reims-vgpu-window/src/lib.rs b/crates/reims-vgpu-window/src/lib.rs
-index f04d25411b729b749bc7673ac1c9c7fa30533d54..643100e35abac3e7a08e337d16bfbd90e350de5a 100644
+index d084e8964a5d4d5a603cdbcb1f03f8e13174bc18..a22d46cdd993f091d240e58f4db98e6825cceeb0 100644
 --- a/crates/reims-vgpu-window/src/lib.rs
 +++ b/crates/reims-vgpu-window/src/lib.rs
 @@ -72,7 +72,7 @@ pub mod winsys;
@@ -85,8 +85,8 @@ index f04d25411b729b749bc7673ac1c9c7fa30533d54..643100e35abac3e7a08e337d16bfbd90
      target_os = "windows",
      all(target_os = "macos", feature = "macos-sdl")
  ))]
-@@ -86,7 +86,7 @@ pub use config::{
- pub use handle::{DrawnCursor, DrawnOverlay, FrameSink, Glyph, PixelRect, Window};
+@@ -88,7 +88,7 @@ pub use handle::{DrawnCursor, DrawnOverlay, FrameSink, Glyph, PixelRect, Window}
+ pub use native::replace_native_window;
  /// On Android, the host's `ANativeWindow` for the window of the next display that opens one
  /// (`native/android.rs`).
 -#[cfg(target_os = "android")]
@@ -95,7 +95,7 @@ index f04d25411b729b749bc7673ac1c9c7fa30533d54..643100e35abac3e7a08e337d16bfbd90
  pub use present::{Drawn, Presenter, VulkanTarget, WindowSystem};
  pub use screens::HostScreen;
 diff --git a/crates/reims-vgpu-window/src/native.rs b/crates/reims-vgpu-window/src/native.rs
-index 6421aaa3417b18763fad31ecb51096319df0168a..373899afbdf6d813e35095c4ae2529b0ba95c37c 100644
+index 29a6cc72cb6bc4dec93e7bf911aceed2261c5f37..ee802a93f598a4ad9093c86d2a1344a0762631bb 100644
 --- a/crates/reims-vgpu-window/src/native.rs
 +++ b/crates/reims-vgpu-window/src/native.rs
 @@ -16,13 +16,13 @@
@@ -115,7 +115,7 @@ index 6421aaa3417b18763fad31ecb51096319df0168a..373899afbdf6d813e35095c4ae2529b0
  mod sdl_thread;
  #[cfg(target_os = "windows")]
  mod windows;
-@@ -30,14 +30,14 @@ mod windows;
+@@ -30,17 +30,19 @@ mod windows;
  // What the OS adds under the SDL thread's windows: the window system they open through, the GPU
  // its compositor composites on, its names for the release chord's keys in the title, and on Linux
  // the rates a screen's DRM connector lists.
@@ -127,13 +127,17 @@ index 6421aaa3417b18763fad31ecb51096319df0168a..373899afbdf6d813e35095c4ae2529b0
  
 -#[cfg(target_os = "android")]
 +#[cfg(any(target_os = "android", all(target_os = "linux", feature = "linux-headless")))]
- pub use android::set_native_window;
--#[cfg(target_os = "android")]
-+#[cfg(any(target_os = "android", all(target_os = "linux", feature = "linux-headless")))]
  pub(crate) use android::{
      Surface, close, cursor_changed, guest_mode_changed, host_screens, now, open, pointer_dropped,
  };
-@@ -48,7 +48,7 @@ pub(crate) use macos::{
+ #[cfg(target_os = "android")]
+ pub use android::{replace_native_window, set_native_window};
++#[cfg(all(target_os = "linux", feature = "linux-headless"))]
++pub use android::set_native_window;
+ #[cfg(all(target_os = "macos", feature = "macos-sdl"))]
+ pub(crate) use macos::sdl as sdl_os;
+ #[cfg(target_os = "macos")]
+@@ -48,7 +50,7 @@ pub(crate) use macos::{
      Surface, close, cursor_changed, guest_mode_changed, host_screens, input_takes, is_iso_keyboard,
      launched, monitored_events, now, open, pointer_dropped, quit_requested, screens_changed,
  };
@@ -143,7 +147,7 @@ index 6421aaa3417b18763fad31ecb51096319df0168a..373899afbdf6d813e35095c4ae2529b0
      Surface, close, cursor_changed, guest_mode_changed, host_screens, now, open, pointer_dropped,
      sdl as sdl_os,
 diff --git a/crates/reims-vgpu-window/src/native/android.rs b/crates/reims-vgpu-window/src/native/android.rs
-index 6f7df92b5f0003349e333bb62569528f704147f5..80e5217ed324fe68ff6cd5b12d4e5163c93adaf7 100644
+index acb2e7e9352307793e67e2891988cd52f4d4da63..1085a8bc8bdced65afe38065d4d3777b7112bed4 100644
 --- a/crates/reims-vgpu-window/src/native/android.rs
 +++ b/crates/reims-vgpu-window/src/native/android.rs
 @@ -61,6 +61,7 @@ const REFRESH_HZ: f64 = 60.0;
@@ -302,10 +306,10 @@ index 2579337dac3af427f1c5a9b40603b40e7a4a206b..78c5ac4f3f56ed81e08c261c51477386
                      shown.hold.answers.lock().copied = Some(answer.android_copy_notice());
                  }
 diff --git a/crates/reims-vgpu/src/lib.rs b/crates/reims-vgpu/src/lib.rs
-index 6d3a2681f750eaa62c4921b3f1f26f27e510e3eb..f386f96d1f82b0cd47b91db88c1c2c667c83b3fc 100644
+index 9fc1a3b8bedf24fa160bb5e2281ddab3508d8488..cb8fed53683d5ed297b4ed0e2dcdf1e8b76da9ca 100644
 --- a/crates/reims-vgpu/src/lib.rs
 +++ b/crates/reims-vgpu/src/lib.rs
-@@ -61,7 +61,7 @@ pub type DefaultPlatform = RtPlatform;
+@@ -63,7 +63,7 @@ pub use reims_vgpu_window::replace_native_window as replace_android_native_windo
  /// On Android, gives the library the host's `ANativeWindow`, which the window of the next
  /// device made with one draws into (`reims-vgpu-window`'s `native/android.rs`); the C API's
  /// `rvg_android_set_native_window`.

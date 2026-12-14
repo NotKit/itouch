@@ -3,16 +3,17 @@
 # Copyright (C) 2026 TheKit <thekit@disroot.org>
 #
 # Takes from iDroid's release APK what cannot be built off a Mac: the guest's pieces (the
-# audio driver, iDroid's daemons, the Metal bundle iOS loads for the GPU; Apple-toolchain
-# builds, ad-hoc signed). ikernel is built (gpu/build.sh); FETCH_IKERNEL=1 takes the APK's.
+# audio driver, iDroid's daemons, the Metal bundle the system loads for the GPU, each for iOS
+# and for macOS, and the watch's bundle; Apple-toolchain builds, ad-hoc signed). ikernel is
+# built (gpu/build.sh); FETCH_IKERNEL=1 takes the APK's.
 # The reims-graphics bundle speaks wire version 3, which the reims-vgpu commit in
 # gpu/sources.sh matches.
 #
 #   gpu/fetch-idroid.sh OUT         (IDROID_APK=FILE: an APK already downloaded)
 set -eu
-VERSION=v0.4
+VERSION=v0.8
 URL=https://github.com/tiann/iDroid/releases/download/$VERSION/iDroid-$VERSION.apk
-SHA256=97b92b83d5e005abaaf82fc82d21cccb77fa3340f2cdf9d8c10118683c21f679
+SHA256=f4846666616cb02c66ad9726ec48fa128c6869a0c5bf2a6d42f516f5e121ad13
 mkdir -p "${1:?output dir}"
 OUT=$(cd "$1" && pwd)
 APK=${IDROID_APK:-$OUT/.iDroid-$VERSION.apk}
@@ -20,11 +21,15 @@ APK=${IDROID_APK:-$OUT/.iDroid-$VERSION.apk}
 echo "$SHA256  $APK" | sha256sum -c - >/dev/null || { echo "$APK: not iDroid $VERSION's APK" >&2; exit 1; }
 X=$(mktemp -d)
 trap 'rm -rf "$X"' EXIT
-unzip -q "$APK" 'lib/arm64-v8a/libikernel.so' 'assets/audio/*' 'assets/daemons/*' 'assets/gpu/*' -d "$X"
+unzip -q "$APK" 'lib/arm64-v8a/libikernel.so' 'assets/audio/*' 'assets/audio-mac/*' 'assets/daemons/*' \
+  'assets/daemons-mac/*' 'assets/gpu/*' 'assets/gpu-mac/*' 'assets/gpu-watch/*' -d "$X"
 mkdir -p "$OUT/bin" "$OUT/assets"
 [ -n "${FETCH_IKERNEL:-}" ] && install -m 755 "$X/lib/arm64-v8a/libikernel.so" "$OUT/bin/ikernel"
-rm -rf "$OUT/assets/audio" "$OUT/assets/daemons" "$OUT/assets/reims-graphics.bundle"
-cp -r "$X/assets/audio" "$X/assets/daemons" "$OUT/assets/"
+rm -rf "$OUT"/assets/audio* "$OUT"/assets/daemons* "$OUT"/assets/reims-graphics.bundle "$OUT"/assets/gpu-*
+cp -r "$X"/assets/audio "$X"/assets/audio-mac "$X"/assets/daemons "$X"/assets/daemons-mac "$OUT/assets/"
 cp -r "$X/assets/gpu/reims-graphics.bundle" "$OUT/assets/"
-chmod 755 "$OUT"/assets/daemons/*
+mkdir -p "$OUT/assets/gpu-mac" "$OUT/assets/gpu-watch"
+cp -r "$X/assets/gpu-mac/reims-graphics.bundle" "$OUT/assets/gpu-mac/"
+cp -r "$X/assets/gpu-watch/reims-graphics.bundle" "$OUT/assets/gpu-watch/"
+chmod 755 "$OUT"/assets/daemons*/*
 echo "iDroid $VERSION's guest assets in $OUT"
