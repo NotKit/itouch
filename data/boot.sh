@@ -41,6 +41,9 @@ pids() {
   { pgrep -u "$(id -u)" -f "^$IKERNEL" ; pgrep -u "$(id -u)" -f "^$GPU/bin/gpu-host"; } | sort -u
 }
 stop() {
+  # ikernel ignores SIGTERM: a plain stop would wait out systemd's 90 s, and the pids below
+  # miss a system started from another path. The scope holds every process of it.
+  systemctl --user kill -s SIGKILL ios-ikernel.scope 2>/dev/null
   systemctl --user stop ios-ikernel.scope 2>/dev/null
   pids | xargs -r kill -9
 }
