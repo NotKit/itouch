@@ -17,6 +17,9 @@ find_package(Threads REQUIRED)
 find_package(PkgConfig REQUIRED)
 pkg_check_modules(PULSE REQUIRED IMPORTED_TARGET libpulse-simple)
 pkg_check_modules(EGL REQUIRED IMPORTED_TARGET egl glesv2)
+# IPAs: minizip reads the archive, libplist its Info.plist; both are bundled into the click.
+pkg_check_modules(MINIZIP REQUIRED IMPORTED_TARGET minizip)
+pkg_check_modules(PLIST REQUIRED IMPORTED_TARGET libplist-2.0)
 
 add_executable(ikpanel
   src/main.cpp
@@ -28,10 +31,11 @@ add_executable(ikpanel
   src/setup.cpp
   src/firmwaredownload.cpp
   src/firmwareinstall.cpp
+  src/ipainstaller.cpp
   qml/qml.qrc)
 target_compile_definitions(ikpanel PRIVATE ITOUCH_VERSION="${PROJECT_VERSION}")
 target_link_libraries(ikpanel PRIVATE Qt5::Core Qt5::Gui Qt5::Quick Qt5::Network ZLIB::ZLIB
-  PkgConfig::PULSE PkgConfig::EGL ${CMAKE_DL_LIBS})
+  PkgConfig::PULSE PkgConfig::EGL PkgConfig::MINIZIP PkgConfig::PLIST ${CMAKE_DL_LIBS})
 
 # Beside ikernel: the battery link from sysfs, and netd's DNS protocol on UT's resolver.
 add_executable(ikbattery helpers/ikbattery.c)
@@ -51,6 +55,15 @@ endif()
 
 if(CLICK_MODE)
   set(GPU_DIR lib/itouch/gpu)
+  # The bundled libraries (lib/), which the phone's system may lack.
+  set_target_properties(ikpanel PROPERTIES INSTALL_RPATH "$ORIGIN/../lib")
+  foreach(lib minizip plist-2.0)
+    find_library(BUNDLE_${lib} NAMES lib${lib}.so REQUIRED)
+    file(REAL_PATH ${BUNDLE_${lib}} real)
+    get_filename_component(name ${real} NAME)
+    string(REGEX REPLACE "^(lib.+\\.so\\.[0-9]+).*" "\\1" soname ${name})
+    install(FILES ${real} DESTINATION lib RENAME ${soname})
+  endforeach()
   install(TARGETS ikpanel ikbattery ikdnsproxyd RUNTIME DESTINATION bin)
   if(TARGET VkLayer_ikdisplay)
     install(TARGETS VkLayer_ikdisplay LIBRARY DESTINATION ${GPU_DIR}/layer)

@@ -12,6 +12,8 @@ build_args:
 dependencies_target:
 - libpulse-dev
 - zlib1g-dev
+- libminizip-dev
+- libplist-dev
 - libvulkan-dev
 - libegl-dev
 - libgles-dev

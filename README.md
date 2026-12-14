@@ -25,6 +25,13 @@ macOS (an experiment, as in iDroid) draws a landscape desktop the size of the sc
 held upright the window shows it turned a quarter clockwise. Touches work as a touchscreen, a
 hardware keyboard's keys and a scroll wheel go through as well.
 
+Each device keeps its own system. Settings lists them: tap one to switch to it (the running one
+powers off and the other boots, or downloads its firmware first if it has none), or, for the
+device the app is now, to restart, power off or delete it.
+On the iPhone or the iPad, Settings also installs apps: "Install IPA" picks `.ipa` or `.tipa` files
+through Content Hub (from the File Manager, say), and the history shows each one's progress until
+iOS has registered it. An IPA chosen while iOS is not running is installed at its next start.
+
 Requirements: arm64 with LSE atomics, Linux 5.13+ where the processor has pointer authentication (any kernel from 5.4 without it; below 5.10 is untested), 8 GB
 of RAM recommended. iOS draws on the GPU only with an Adreno (`/dev/kgsl-3d0`, Turnip);
 otherwise it draws on the processor, slowly. Tested on a OnePlus 11 (UT 26.04).
@@ -51,10 +58,14 @@ above.
 | `ikdnsproxyd` | `helpers/`: netd's DNS protocol, answered by UT's resolver (`--dns-socket`) | `bin/` |
 | audio driver, iDroid's daemons, `reims-graphics.bundle` (iOS, macOS and watchOS builds) | iDroid v0.8's APK (Apple-toolchain builds, `gpu/fetch-idroid.sh`) | `share/itouch/assets/` |
 | `boot.sh`, `ios-run.sh` | `data/` | `share/itouch/` |
+| `libminizip.so.1`, `libplist-2.0.so.4` | Ubuntu 24.04's (IPA archives and their `Info.plist`) | `lib/` |
 
-Everything iTouch writes goes to `~/.local/share/itouch.thekit`. That covers `root/`, `firmware/`,
-the logs (`ikpanel.log`, `ikernel.log`, `gpu-host.log`, `fwprep.log`, `dns.log`) and the settings
-files (`no-gpu`, `no-zero-copy`, `device`).
+Everything iTouch writes goes to `~/.local/share/itouch.thekit`. That covers the settings files
+(`no-gpu`, `no-zero-copy`, `device`), `ikpanel.log`, and each device's home with its `root/`,
+`firmware/` and logs (`ikernel.log`, `gpu-host.log`, `fwprep.log`, `dns.log`), named after its
+model: `iphone14-7/`, `ipad14-1/`, `macbookair10-1/`, `watch7-1/`. (iDroid keeps the iPhone's in
+its top directory; a dir per model leaves room for more of each kind.) A system installed before
+devices had homes moves into its own at the next start.
 
 The scripts also run from a plain directory (the older `~/idroid` layout), with everything
 beside them, when `ITOUCH_APP` is unset.

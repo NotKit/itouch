@@ -86,6 +86,54 @@ Rectangle {
         anchors.fill: parent
         visible: false
         u: root.u
+        onPickIpa: {
+            picker.active = true
+            if (picker.item) picker.item.visible = true
+        }
+        onShowHistory: history.visible = true
+    }
+
+    IpaHistory {
+        id: history
+        anchors.fill: parent
+        visible: false
+        u: root.u
+    }
+
+    // Content Hub's picker, loaded when first wanted; it stays to see its transfer through.
+    Loader {
+        id: picker
+        anchors.fill: parent
+        active: false
+        source: "qrc:/IpaPicker.qml"
+        onLoaded: item.visible = true
+        Connections {
+            target: picker.item
+            function onPicked() { settings.visible = false; history.visible = true }
+        }
+    }
+
+    // The installer's refusals (no iOS here, say).
+    Rectangle {
+        id: toast
+        property alias text: toastText.text
+        visible: false
+        anchors.horizontalCenter: parent.horizontalCenter
+        anchors.bottom: parent.bottom; anchors.bottomMargin: 48 * root.u
+        width: Math.min(parent.width - 40 * root.u, toastText.implicitWidth + 32 * root.u)
+        height: toastText.height + 24 * root.u; radius: 14 * root.u
+        color: "#2c2c2e"
+        Text {
+            id: toastText
+            anchors.centerIn: parent
+            width: Math.min(implicitWidth, root.width - 72 * root.u)
+            wrapMode: Text.WordWrap; color: "white"; font.pixelSize: 14 * root.u
+        }
+        Timer { id: toastTimer; interval: 4000; onTriggered: toast.visible = false }
+    }
+    Connections {
+        target: ipa
+        function onMessage(text) { toast.text = text; toast.visible = true; toastTimer.restart() }
     }
 
     // A new system: boot it.

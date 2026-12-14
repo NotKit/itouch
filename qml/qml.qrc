@@ -4,5 +4,7 @@
     <file>Btn.qml</file>
     <file>SetupGuide.qml</file>
     <file>Settings.qml</file>
+    <file>IpaHistory.qml</file>
+    <file>IpaPicker.qml</file>
   </qresource>
 </RCC>

@@ -15,6 +15,7 @@
 #include "firmwaredownload.h"
 #include "firmwareinstall.h"
 #include "ios.h"
+#include "ipainstaller.h"
 #include "panelitem.h"
 #include "panellink.h"
 #include "setup.h"
@@ -50,6 +51,7 @@ int main(int argc, char** argv) {
   Setup setup;
   FirmwareDownload download;
   FirmwareInstall install;
+  IpaInstaller ipa;
 
   qmlRegisterType<PanelItem>("Ikpanel", 1, 0, "Panel");
   QQuickView view;
@@ -58,6 +60,7 @@ int main(int argc, char** argv) {
   view.rootContext()->setContextProperty(QStringLiteral("setup"), &setup);
   view.rootContext()->setContextProperty(QStringLiteral("download"), &download);
   view.rootContext()->setContextProperty(QStringLiteral("install"), &install);
+  view.rootContext()->setContextProperty(QStringLiteral("ipa"), &ipa);
   view.setResizeMode(QQuickView::SizeRootObjectToView);
   view.setSource(QUrl(QStringLiteral("qrc:/Main.qml")));
   if (qEnvironmentVariableIsSet("IKPANEL_WINDOWED")) view.resize(390, 844), view.show();
