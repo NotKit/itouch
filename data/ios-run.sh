@@ -4,7 +4,8 @@
 #
 # Runs inside the ios-ikernel scope (boot.sh): the GPU's host where it takes the device, then
 # iOS drawing with it, or on the CPU without it (or with a file no-gpu in the data dir).
-# Layouts as boot.sh's: ITOUCH_APP/ITOUCH_DATA (the click), or all beside this script.
+# Layouts as boot.sh's: ITOUCH_APP/ITOUCH_DATA (the click), or all beside this script. The
+# device's root, logs and sockets are in its home, ITOUCH_HOME (boot.sh's).
 if [ -n "${ITOUCH_APP:-}" ]; then
   A=$ITOUCH_APP
   D=${ITOUCH_DATA:?}
@@ -14,7 +15,8 @@ else
   D=$A
   IKERNEL=$A/ikernel IKBATTERY=$A/ikbattery IKDNS=$A/ikdnsproxyd GPU=$A/gpu
 fi
-cd "$D" || exit 1
+H=${ITOUCH_HOME:-$D}
+cd "$H" || exit 1
 SOCK=@ios-ikernel.gpu
 KIND=${ITOUCH_KIND:-ios}
 set --
@@ -33,22 +35,22 @@ elif [ -e /dev/mali0 ] && [ -f "$GPU/lib/libvulkan_panfrost.so" ]; then
   # PanVK calls the G615's generation (v11) untested and wants this to run there.
   export PAN_I_WANT_A_BROKEN_VULKAN_DRIVER=1
 fi
-if [ ! -e no-gpu ] && [ -n "$VKDRV" ] && [ -x "$GPU/bin/gpu-host" ]; then
+if [ ! -e "$D/no-gpu" ] && [ -n "$VKDRV" ] && [ -x "$GPU/bin/gpu-host" ]; then
   mkdir -p gpu/tmp
   # The ICD names the driver by absolute path, which moves with every click version.
-  ICD=$D/gpu/${VKDRV}_icd.json
+  ICD=$H/gpu/${VKDRV}_icd.json
   printf '{"file_format_version": "1.0.0", "ICD": {"library_path": "%s", "api_version": "1.4.335"}}\n' \
     "$GPU/lib/libvulkan_$VKDRV.so" > "$ICD"
   # The display: the library's window swapchain over ikpanel's buffers (VK_LAYER_UT_ikdisplay);
   # without ikpanel the panel link carries the pictures as before.
   DISPLAY_ARGS=
-  if [ -f "$GPU/layer/libVkLayer_ikdisplay.so" ] && [ ! -e no-zero-copy ]; then
+  if [ -f "$GPU/layer/libVkLayer_ikdisplay.so" ] && [ ! -e "$D/no-zero-copy" ]; then
     DISPLAY_ARGS="--display layer"
     export VK_ADD_LAYER_PATH="$GPU/layer" VK_INSTANCE_LAYERS=VK_LAYER_UT_ikdisplay \
       IKDISPLAY_LAYER_SO="$GPU/layer/libVkLayer_ikdisplay.so"
   fi
   env LD_LIBRARY_PATH="$GPU/lib" VK_ICD_FILENAMES="$ICD" VK_DRIVER_FILES="$ICD" TU_DEBUG=noubwc \
-    TMPDIR="$D/gpu/tmp" "$GPU/bin/gpu-host" -v $DISPLAY_ARGS $MODE "$SOCK" > gpu-host.log 2>&1 &
+    TMPDIR="$H/gpu/tmp" "$GPU/bin/gpu-host" -v $DISPLAY_ARGS $MODE "$SOCK" > gpu-host.log 2>&1 &
   G=$!
   i=0
   while [ $i -lt 150 ] && kill -0 $G 2>/dev/null && ! grep -q "listening on" gpu-host.log; do
@@ -73,14 +75,14 @@ fi
 unset VK_ADD_LAYER_PATH VK_INSTANCE_LAYERS IKDISPLAY_LAYER_SO PAN_I_WANT_A_BROKEN_VULKAN_DRIVER
 # The phone's battery for iOS's powerd (sysfs, ikbattery.c); it connects once ikernel listens.
 if [ -x "$IKBATTERY" ]; then
-  rm -f "$D/battery.sock"
-  "$IKBATTERY" "$D/battery.sock" &
-  set -- --battery-socket "$D/battery.sock" "$@"
+  rm -f "$H/battery.sock"
+  "$IKBATTERY" "$H/battery.sock" &
+  set -- --battery-socket "$H/battery.sock" "$@"
 fi
 # Name lookups (ikernel's resolve4 speaks netd's dnsproxyd protocol) through UT's resolver.
 if [ -x "$IKDNS" ]; then
-  rm -f "$D/dns.sock"
-  "$IKDNS" "$D/dns.sock" > "$D/dns.log" 2>&1 &
-  set -- --dns-socket "$D/dns.sock" "$@"
+  rm -f "$H/dns.sock"
+  "$IKDNS" "$H/dns.sock" > "$H/dns.log" 2>&1 &
+  set -- --dns-socket "$H/dns.sock" "$@"
 fi
-exec "$IKERNEL" --root "$D/root" "$@" $IKERNEL_ARGS /sbin/launchd
+exec "$IKERNEL" --root "$H/root" "$@" $IKERNEL_ARGS /sbin/launchd

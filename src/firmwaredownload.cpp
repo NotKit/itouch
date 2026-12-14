@@ -14,8 +14,10 @@
 
 namespace {
 
-QString fileFor(const QString& member) { return paths::firmware() + QLatin1Char('/') + member.section(QLatin1Char('/'), -1); }
-QString partFor(const QString& member) { return fileFor(member) + QStringLiteral(".part"); }
+QString fileFor(const Device& d, const QString& member) {
+  return paths::firmware(d) + QLatin1Char('/') + member.section(QLatin1Char('/'), -1);
+}
+QString partFor(const Device& d, const QString& member) { return fileFor(d, member) + QStringLiteral(".part"); }
 
 template <typename T>
 T le(const QByteArray& b, int at) {
@@ -49,14 +51,14 @@ FirmwareDownload::~FirmwareDownload() {
 
 bool FirmwareDownload::downloaded(const Device& d) {
   for (const QString& m : d.members)
-    if (!QFileInfo::exists(fileFor(m))) return false;
+    if (!QFileInfo::exists(fileFor(d, m))) return false;
   return true;
 }
 
 qint64 FirmwareDownload::have(const Device& d) {
   qint64 n = 0;
   for (const QString& m : d.members) {
-    QFileInfo whole(fileFor(m)), part(partFor(m));
+    QFileInfo whole(fileFor(d, m)), part(partFor(d, m));
     n += whole.exists() ? whole.size() : part.exists() ? part.size() : 0;
   }
   return n;
@@ -64,8 +66,8 @@ qint64 FirmwareDownload::have(const Device& d) {
 
 void FirmwareDownload::remove(const Device& d) {
   for (const QString& m : d.members) {
-    QFile::remove(fileFor(m));
-    QFile::remove(partFor(m));
+    QFile::remove(fileFor(d, m));
+    QFile::remove(partFor(d, m));
   }
 }
 
@@ -105,7 +107,7 @@ void FirmwareDownload::start(int device) {
     return;
   if (device < 0 || device >= devices().size()) return;
   device_ = devices()[device];
-  QDir().mkpath(paths::firmware());
+  QDir().mkpath(paths::firmware(device_));
   stopped_ = false;
   error_.clear();
   noSpace_ = false;
@@ -220,7 +222,7 @@ bool FirmwareDownload::parseCentralDirectory(const QByteArray& cd) {
 
 void FirmwareDownload::nextMember() {
   for (const QString& name : device_.members) {
-    if (QFileInfo::exists(fileFor(name))) continue;
+    if (QFileInfo::exists(fileFor(device_, name))) continue;
     const Member m = members_.value(name);
     fetchRange(m.header, 30, [this, name](const QByteArray& lh) {
       if (le<quint32>(lh, 0) != 0x04034b50) return fail(tr("A broken member in the firmware archive"));
@@ -236,7 +238,7 @@ void FirmwareDownload::nextMember() {
 
 void FirmwareDownload::fetchMember(const QString& name, qint64 dataAt) {
   const Member m = members_.value(name);
-  part_.setFileName(partFor(name));
+  part_.setFileName(partFor(device_, name));
   if (!part_.open(QIODevice::Append)) return fail(part_.errorString());
   const qint64 have = part_.size();
   if (have >= m.csize) {
@@ -263,7 +265,7 @@ void FirmwareDownload::fetchMember(const QString& name, qint64 dataAt) {
     part_.close();
     if (stopped_) return setPhase(QStringLiteral("paused"));
     if (r->error() != QNetworkReply::NoError) return retryLater(r->errorString());
-    if (QFileInfo(partFor(name)).size() < members_.value(name).csize) return retryLater(QStringLiteral("cut short"));
+    if (QFileInfo(partFor(device_, name)).size() < members_.value(name).csize) return retryLater(QStringLiteral("cut short"));
     verify(name);
   });
 }
@@ -273,7 +275,7 @@ void FirmwareDownload::verify(const QString& name) {
   setPhase(QStringLiteral("verifying"));
   if (verifier_.joinable()) verifier_.join();
   const Member m = members_.value(name);
-  const QString part = partFor(name), whole = fileFor(name);
+  const QString part = partFor(device_, name), whole = fileFor(device_, name);
   verifier_ = std::thread([this, m, part, whole] {
     QString err;
     QFile in(part);

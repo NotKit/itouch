@@ -127,7 +127,7 @@ Rectangle {
                 visible: guide.page === "device"
                 Item { width: 1; height: 24 * guide.u }
                 Heading { text: qsTr("Choose the device") }
-                Body { text: qsTr("iOS runs as one device, with that device's firmware. One system is kept at a time.") }
+                Body { text: qsTr("iOS runs as one device, with that device's firmware. Each device keeps its own system; Settings switches between them.") }
                 Repeater {
                     model: setup.devices
                     delegate: Rectangle {

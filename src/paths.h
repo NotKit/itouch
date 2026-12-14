@@ -1,11 +1,15 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 TheKit <thekit@disroot.org>
 // Where things are: the installed click (programs, scripts, assets) and the app's data
-// (root/, firmware/, logs, settings files), as boot.sh's ITOUCH_APP and ITOUCH_DATA.
+// (settings files, and each device's home: root/, firmware/, logs), as boot.sh's ITOUCH_APP
+// and ITOUCH_DATA (and ITOUCH_HOME).
 #pragma once
 #include <QCoreApplication>
 #include <QDir>
+#include <QFile>
 #include <QStandardPaths>
+
+#include "device.h"
 
 namespace paths {
 
@@ -28,8 +32,20 @@ inline QString data() {
   return d;
 }
 
-inline QString root() { return data() + QStringLiteral("/root"); }
-inline QString firmware() { return data() + QStringLiteral("/firmware"); }
+// The device the app is now: the model in data()/device, none for the iPhone (index 0).
+inline int currentDevice() {
+  QFile f(data() + QStringLiteral("/device"));
+  if (!f.open(QIODevice::ReadOnly)) return 0;
+  const QString m = QString::fromUtf8(f.readAll()).trimmed();
+  for (int i = 0; i < devices().size(); i++)
+    if (devices()[i].model == m) return i;
+  return 0;
+}
+
+// A device's root, firmware and logs, each model in a dir of its own (Device::dir).
+inline QString home(const Device& d) { return data() + QLatin1Char('/') + d.dir(); }
+inline QString root(const Device& d) { return home(d) + QStringLiteral("/root"); }
+inline QString firmware(const Device& d) { return home(d) + QStringLiteral("/firmware"); }
 inline QString bootScript() { return app() + QStringLiteral("/share/itouch/boot.sh"); }
 
 }  // namespace paths

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 TheKit <thekit@disroot.org>
-// The devices the system can be, as iDroid's Device.java has them: one firmware build each, of which
+// The devices the system can be, in the order iDroid's Device.listed gives them: one firmware build each, of which
 // only the members fwprep needs are downloaded (the device tree first).
 #pragma once
 #include <QString>
@@ -17,7 +17,12 @@ struct Device {
   // (each image goes once unpacked). iDroid's Android figure, without that, is 50 / 24 GB.
   qint64 storageNeeded;
   qint64 downloadSize;  // the members' sizes in the archive, for the guide before it asks
+  // Its home in the data dir: the model, as a name (iPhone14,7: iphone14-7). Each model has its
+  // own, so another iPhone can join without moving anything.
+  QString dir() const { return model.toLower().replace(QLatin1Char(','), QLatin1Char('-')); }
   bool mac() const { return model.startsWith(QLatin1String("MacBook")); }
+  // iOS proper, with SpringBoard and iDroid's daemons: where apps (IPAs) install.
+  bool ios() const { return model.startsWith(QLatin1String("iPhone")) || model.startsWith(QLatin1String("iPad")); }
 };
 
 inline const QVector<Device>& devices() {
@@ -28,12 +33,6 @@ inline const QVector<Device>& devices() {
        {"Firmware/all_flash/DeviceTree.d27ap.im4p", "141-09773-235.dmg.aea", "141-10327-223.dmg.aea"},
        {14'487'942'246LL, 7'641'786'443LL, 1'500'000'000LL, 10'000'000LL, 300'000'000LL},
        34'000'000'000LL, 51588LL + 2415919104LL + 8388608000LL},
-      {"Watch7,1", "Apple Watch Series 9", "watchOS", "27.2", "24S118",
-       "https://updates.cdn-apple.com/2026FallFCS/fullrestores/142-48899/8300757E-0764-4393-ACB8-F3B486BF7D19/"
-       "Watch7,1_27.2_24S118_Restore.ipsw",
-       {"Firmware/all_flash/DeviceTree.n207sap.im4p", "141-08453-168.dmg.aea"},
-       {11'201'016'522LL, 0, 1'200'000'000LL, 10'000'000LL, 300'000'000LL},
-       18'000'000'000LL, 39628LL + 5033164800LL},
       // The phone's chip and build, as iPadOS; laid out as the phone's firmware.
       {"iPad14,1", "iPad mini (6th generation)", "iPadOS", "27.2.1", "24B156",
        "https://updates.cdn-apple.com/2026FallFCS/3817acb0-03ca-45b0-9e74-e37622c5d7a6/"
@@ -49,6 +48,12 @@ inline const QVector<Device>& devices() {
         "141-12228-174.dmg.aea"},
        {18'000'000'000LL, 6'440'000'000LL, 1'500'000'000LL, 10'000'000LL, 300'000'000LL},
        42'000'000'000LL, 43125LL + 32865328LL + 2415919104LL + 11274289152LL},
+      {"Watch7,1", "Apple Watch Series 9", "watchOS", "27.2", "24S118",
+       "https://updates.cdn-apple.com/2026FallFCS/fullrestores/142-48899/8300757E-0764-4393-ACB8-F3B486BF7D19/"
+       "Watch7,1_27.2_24S118_Restore.ipsw",
+       {"Firmware/all_flash/DeviceTree.n207sap.im4p", "141-08453-168.dmg.aea"},
+       {11'201'016'522LL, 0, 1'200'000'000LL, 10'000'000LL, 300'000'000LL},
+       18'000'000'000LL, 39628LL + 5033164800LL},
   };
   return all;
 }

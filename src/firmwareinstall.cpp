@@ -25,12 +25,14 @@ void FirmwareInstall::start(int device) {
   error_.clear();
   lastError_.clear();
   step_.clear();
-  const QString staging = paths::data() + QStringLiteral("/root.new");
+  device_ = device;
+  const QString home = paths::home(d), staging = home + QStringLiteral("/root.new");
+  QDir().mkpath(home);
   QDir(staging).removeRecursively();  // a stopped install starts over
 
   proc_ = new QProcess(this);
-  proc_->setWorkingDirectory(paths::data());
-  proc_->setStandardErrorFile(paths::data() + QStringLiteral("/fwprep.log"));
+  proc_->setWorkingDirectory(home);
+  proc_->setStandardErrorFile(home + QStringLiteral("/fwprep.log"));
   QProcessEnvironment env = QProcessEnvironment::systemEnvironment();
   env.insert(QStringLiteral("FWPREP_DROP_IMAGES"), QStringLiteral("1"));
   proc_->setProcessEnvironment(env);
@@ -42,7 +44,7 @@ void FirmwareInstall::start(int device) {
   phase_ = QStringLiteral("running");
   emit changed();
   proc_->start(paths::app() + QStringLiteral("/bin/fwprep"),
-               {QStringLiteral("install"), QStringLiteral("-firmware"), paths::firmware(), QStringLiteral("-root"),
+               {QStringLiteral("install"), QStringLiteral("-firmware"), paths::firmware(d), QStringLiteral("-root"),
                 staging, QStringLiteral("-ikernel"), paths::app() + QStringLiteral("/bin/ikernel"),
                 QStringLiteral("-device"), d.model});
 }
@@ -76,7 +78,8 @@ void FirmwareInstall::line(const QByteArray& l) {
 void FirmwareInstall::ended(int code) {
   proc_->deleteLater();
   proc_ = nullptr;
-  const QString staging = paths::data() + QStringLiteral("/root.new"), root = paths::root();
+  const Device& d = devices()[device_];
+  const QString staging = paths::home(d) + QStringLiteral("/root.new"), root = paths::root(d);
   if (code != 0 || !finished_) {
     error_ = !lastError_.isEmpty() ? lastError_ : tr("fwprep stopped (%1); see fwprep.log").arg(code);
     phase_ = QStringLiteral("failed");
@@ -88,7 +91,7 @@ void FirmwareInstall::ended(int code) {
     phase_ = QStringLiteral("failed");
     return emit changed();
   }
-  QDir(paths::firmware()).removeRecursively();  // what is left of the images
+  QDir(paths::firmware(d)).removeRecursively();  // what is left of the images
   phase_ = QStringLiteral("done");
   emit changed();
   emit finished();

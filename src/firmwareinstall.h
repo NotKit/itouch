@@ -36,7 +36,7 @@ class FirmwareInstall : public QObject {
   void ended(int code);
   QProcess* proc_ = nullptr;
   QVector<qint64> weights_;
-  int stepIndex_ = -1;
+  int device_ = 0, stepIndex_ = -1;
   qint64 base_ = 0, done_ = 0;
   bool finished_ = false;
   QString phase_ = QStringLiteral("idle"), step_, error_, lastError_;

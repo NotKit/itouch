@@ -49,12 +49,21 @@ Setup::Setup(QObject* parent) : QObject(parent) {
   kernelUntested_ = kernelOk_ && !atLeast(5, 10);  // iDroid's guide stops at 5.10
   struct sysinfo si{};
   if (sysinfo(&si) == 0) memory_ = double(si.totalram) * si.mem_unit;
-  QFile choice(paths::data() + QStringLiteral("/device"));
-  if (choice.open(QIODevice::ReadOnly)) {
-    const QString m = QString::fromUtf8(choice.readAll()).trimmed();
-    for (int i = 0; i < ::devices().size(); i++)
-      if (::devices()[i].model == m) device_ = i;
-  }
+  device_ = paths::currentDevice();
+  moveSingleRoot();
+}
+
+// Before each device had a home, root/ (and firmware/) in the data dir was the chosen
+// device's, whichever it was: it moves into that device's home.
+void Setup::moveSingleRoot() {
+  const Device& d = ::devices()[device_];
+  if (installed(device_)) return;
+  const QString single = paths::data() + QStringLiteral("/root");
+  if (!QFile::exists(single + QStringLiteral("/sbin/launchd"))) return;
+  QDir().mkpath(paths::home(d));
+  if (!QDir().rename(single, paths::root(d))) return;
+  const QString firmware = paths::data() + QStringLiteral("/firmware");
+  if (QFile::exists(firmware) && !QFile::exists(paths::firmware(d))) QDir().rename(firmware, paths::firmware(d));
 }
 
 QVariantList Setup::devices() const {
@@ -63,7 +72,9 @@ QVariantList Setup::devices() const {
     l << QVariantMap{{QStringLiteral("model"), d.model},     {QStringLiteral("name"), d.name},
                      {QStringLiteral("system"), d.system},   {QStringLiteral("version"), d.version},
                      {QStringLiteral("build"), d.build},     {QStringLiteral("download"), double(d.downloadSize)},
-                     {QStringLiteral("needed"), double(d.storageNeeded)}};
+                     {QStringLiteral("needed"), double(d.storageNeeded)},
+                     {QStringLiteral("ios"), d.ios()},
+                     {QStringLiteral("installed"), QFile::exists(paths::root(d) + QStringLiteral("/sbin/launchd"))}};
   return l;
 }
 
@@ -75,7 +86,13 @@ void Setup::setDevice(int d) {
   emit changed();
 }
 
-bool Setup::hasSystem() const { return QFile::exists(paths::root() + QStringLiteral("/sbin/launchd")); }
+bool Setup::installed(int d) const {
+  if (d < 0 || d >= ::devices().size()) return false;
+  return QFile::exists(paths::root(::devices()[d]) + QStringLiteral("/sbin/launchd"));
+}
+
+bool Setup::ios() const { return ::devices()[device_].ios(); }
+
 bool Setup::downloaded() const { return FirmwareDownload::downloaded(::devices()[device_]); }
 
 double Setup::freeBytes() const { return double(QStorageInfo(paths::data()).bytesAvailable()); }
@@ -120,8 +137,10 @@ void Setup::deleteFirmware() {
   emit changed();
 }
 
-void Setup::deleteSystem() {
-  QDir(paths::root()).removeRecursively();
-  QDir(paths::data() + QStringLiteral("/root.new")).removeRecursively();
+void Setup::deleteSystemOf(int d) {
+  if (d < 0 || d >= ::devices().size()) return;
+  const Device& dev = ::devices()[d];
+  QDir(paths::root(dev)).removeRecursively();
+  QDir(paths::home(dev) + QStringLiteral("/root.new")).removeRecursively();
   emit changed();
 }

@@ -22,7 +22,20 @@ fi
 export ITOUCH_DATA=$D
 mkdir -p "$D"
 cd "$D" || exit 1
-R=$D/root
+
+# The device the app is (the guide's or Settings' choice, files/device in iDroid); none: the
+# iPhone. Each model has its own home, named as Device::dir does (iPhone14,7: iphone14-7).
+DEVICE=$(cat device 2>/dev/null)
+DEVICE=${DEVICE:-iPhone14,7}
+case "$DEVICE" in
+  MacBook*) KIND=mac ;;
+  Watch*) KIND=watch ;;
+  *) KIND=ios ;;
+esac
+export ITOUCH_KIND=$KIND
+H=$D/$(printf %s "$DEVICE" | tr 'A-Z,' 'a-z-')
+export ITOUCH_HOME=$H
+R=$H/root
 
 pids() {
   { pgrep -u "$(id -u)" -f "^$IKERNEL" ; pgrep -u "$(id -u)" -f "^$GPU/bin/gpu-host"; } | sort -u
@@ -34,15 +47,7 @@ stop() {
 if [ "${1:-}" = stop ]; then stop; exit 0; fi
 stop
 [ -e "$R/sbin/launchd" ] || { echo "no system in $R" >&2; exit 1; }
-
-# The device the root is (the guide's choice, files/device in iDroid); none: the iPhone.
-DEVICE=$(cat device 2>/dev/null)
-case "$DEVICE" in
-  MacBook*) KIND=mac ;;
-  Watch*) KIND=watch ;;
-  *) KIND=ios ;;
-esac
-export ITOUCH_KIND=$KIND
+mkdir -p "$H" && cd "$H" || exit 1
 
 # iDroid's guest files, as its GuestFiles.install: the speaker's driver and its daemons are
 # built for iOS or for macOS; a watch takes neither.
