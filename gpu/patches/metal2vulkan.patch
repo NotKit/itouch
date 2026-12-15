@@ -1,5 +1,32 @@
+diff --git a/crates/metal2vulkan-runtime/src/device.rs b/crates/metal2vulkan-runtime/src/device.rs
+index 11896ca..81b22f8 100644
+--- a/crates/metal2vulkan-runtime/src/device.rs
++++ b/crates/metal2vulkan-runtime/src/device.rs
+@@ -1224,6 +1224,7 @@ impl Device {
+             .translator
+             .metal_properties()
+             .raster_sample_counts;
++        let count = self.shared.core.host_samples(count);
+         count.is_power_of_two() && count <= 64 && counts.as_raw() & count != 0
+     }
+ 
+@@ -1987,6 +1988,14 @@ pub(crate) struct EncoderLimits {
+ }
+ 
+ impl Core {
++    /// The sample count the device renders for Metal's `count`: 4 for 2 where the device renders
++    /// 4 but not 2 (Mali GPUs have no 2x MSAA), else `count`. Textures, pipelines and passes all
++    /// take it, so they still match; a 2x pass then shades and resolves 4 samples.
++    pub(crate) fn host_samples(&self, count: u32) -> u32 {
++        let counts = self.translator.metal_properties().raster_sample_counts.as_raw();
++        if count == 2 && counts & 2 == 0 && counts & 4 != 0 { 4 } else { count }
++    }
++
+     /// The layout of a pipeline that reads set 3 where `inputs` ([`Core::inputs_layout`], which a
+     /// pipeline that reads it is made only beside: `crate::pipeline::reads_input_attachments`),
+     /// else of one that reads set 2 where `planes` ([`Core::planes_layout`], likewise:
 diff --git a/crates/metal2vulkan-runtime/src/floor.rs b/crates/metal2vulkan-runtime/src/floor.rs
-index 6dbbd991254e4986d92baa9cc4dbea477d4bc9e4..7002f736acd3c1841d5208e1e627c79ccb6aa2c1 100644
+index 6dbbd99..7002f73 100644
 --- a/crates/metal2vulkan-runtime/src/floor.rs
 +++ b/crates/metal2vulkan-runtime/src/floor.rs
 @@ -688,10 +688,7 @@ pub(crate) const REQUIRED: &[Feature] = &[
@@ -43,3 +70,106 @@ index 6dbbd991254e4986d92baa9cc4dbea477d4bc9e4..7002f736acd3c1841d5208e1e627c79c
          .chain(VIEWPORT_INDEX)
          .chain(VERTEX_STORES)
          .chain(QUAD_CONTROL)
+diff --git a/crates/metal2vulkan-runtime/src/pass.rs b/crates/metal2vulkan-runtime/src/pass.rs
+index 8fffa33..81ad519 100644
+--- a/crates/metal2vulkan-runtime/src/pass.rs
++++ b/crates/metal2vulkan-runtime/src/pass.rs
+@@ -1414,7 +1414,7 @@ impl Pass {
+             // samples `defaultRasterSampleCount`, which a draw's pipeline state matches; Vulkan's
+             // rendering of no attachment takes the pipeline's samples alone.
+             let size = [d.render_target_width, d.render_target_height];
+-            let count = d.default_raster_sample_count;
++            let count = core.host_samples(d.default_raster_sample_count);
+             if size.contains(&0) || count == 0 {
+                 return Err(Error::Refused(Refusal::NoAttachmentPass {
+                     width: size[0],
+diff --git a/crates/metal2vulkan-runtime/src/render.rs b/crates/metal2vulkan-runtime/src/render.rs
+index b082a77..ff70b85 100644
+--- a/crates/metal2vulkan-runtime/src/render.rs
++++ b/crates/metal2vulkan-runtime/src/render.rs
+@@ -1153,6 +1153,9 @@ impl crate::Device {
+         descriptor: &MeshPipelineDescriptor,
+         sampler_ids: impl FnOnce(&[NumberedSampler]) -> Result<Vec<u32>, Error>,
+     ) -> Result<RenderPipelineState, Error> {
++        let mut promoted = descriptor.clone();
++        promoted.raster_sample_count = self.core().host_samples(promoted.raster_sample_count);
++        let descriptor = &promoted;
+         let samples = descriptor.raster_sample_count;
+         if !(samples.is_power_of_two() && samples <= 64) {
+             return Err(Error::Unsupported(Gap::RenderPipeline {
+@@ -1208,6 +1211,9 @@ impl crate::Device {
+         (arrays, words, srgb, chroma, encode): (u8, u64, [u128; 2], Chroma, bool),
+         sampler_ids: impl FnOnce(&[NumberedSampler]) -> Result<Vec<u32>, Error>,
+     ) -> Result<RenderPipelineState, Error> {
++        let mut promoted = descriptor.clone();
++        promoted.raster_sample_count = self.core().host_samples(promoted.raster_sample_count);
++        let descriptor = &promoted;
+         refuse(descriptor)?;
+         let core = self.core();
+         let key = KernelKey {
+diff --git a/crates/metal2vulkan-runtime/src/texture.rs b/crates/metal2vulkan-runtime/src/texture.rs
+index a1dd937..080c0b7 100644
+--- a/crates/metal2vulkan-runtime/src/texture.rs
++++ b/crates/metal2vulkan-runtime/src/texture.rs
+@@ -1579,6 +1579,7 @@ impl Device {
+         descriptor: &TextureDescriptor,
+         index: Option<u32>,
+     ) -> Result<Texture, Error> {
++        let descriptor = &self.host_descriptor(descriptor);
+         self.texture(descriptor, Reach::Index(index), Source::Plain, None)
+     }
+ 
+@@ -1596,6 +1597,7 @@ impl Device {
+     /// Err: as [`Device::new_texture`], but for [`Refusal::TextureIndex`] and
+     /// [`Refusal::IndicesNotGranted`].
+     pub fn new_texture_for_views(&self, descriptor: &TextureDescriptor) -> Result<Texture, Error> {
++        let descriptor = &self.host_descriptor(descriptor);
+         self.texture(descriptor, Reach::Views, Source::Plain, None)
+     }
+ 
+@@ -1624,6 +1626,7 @@ impl Device {
+         &self,
+         descriptor: &TextureDescriptor,
+     ) -> Result<SizeAndAlign, Error> {
++        let descriptor = &self.host_descriptor(descriptor);
+         if descriptor.texture_type == TextureType::TextureBuffer {
+             return self.heap_texels_fit(descriptor);
+         }
+@@ -1820,6 +1823,7 @@ impl Device {
+         heap: HeapRange,
+         offset: u64,
+     ) -> Result<Texture, Error> {
++        let descriptor = &self.host_descriptor(descriptor);
+         if descriptor.texture_type == TextureType::TextureBuffer {
+             return self.heap_texels(descriptor, Reach::Index(index), heap, offset);
+         }
+@@ -1847,6 +1851,7 @@ impl Device {
+         heap: HeapRange,
+         offset: u64,
+     ) -> Result<Texture, Error> {
++        let descriptor = &self.host_descriptor(descriptor);
+         if descriptor.texture_type == TextureType::TextureBuffer {
+             return self.heap_texels(descriptor, Reach::Views, heap, offset);
+         }
+@@ -1917,6 +1922,7 @@ impl Device {
+         bytes: &Buffer,
+         places: &[BytesPlace],
+     ) -> Result<Texture, Error> {
++        let descriptor = &self.host_descriptor(descriptor);
+         if !bytes.is_of(self.core()) {
+             return Err(Error::Refused(Refusal::OtherDevice));
+         }
+@@ -1930,6 +1936,13 @@ impl Device {
+         )
+     }
+ 
++    /// `descriptor` at the sample count the device renders ([`Core::host_samples`]).
++    fn host_descriptor(&self, descriptor: &TextureDescriptor) -> TextureDescriptor {
++        let mut d = *descriptor;
++        d.sample_count = self.core().host_samples(d.sample_count);
++        d
++    }
++
+     /// A descriptor's checks, as Metal makes them, and what its texture is made of: the shape,
+     /// the plan, and the usage taken.
+     fn prepare(

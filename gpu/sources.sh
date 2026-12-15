@@ -7,7 +7,8 @@
 # and ikernel-dns-socket.patch (ikernel --dns-socket: netd's protocol off /dev/socket), then iDroid's own scripts/gpu-sources.sh (reims-vgpu, metal2vulkan, mesa at their pinned
 # commits with iDroid's patches), then our reims-vgpu.patch (linux-headless window, the copy
 # notice on Linux), mesa.patch (Turnip's headless WSI) and metal2vulkan.patch (tessellation where
-# the GPU has it: PanVK lacks it). Last, the kbase fork of Mesa for PanVK
+# the GPU has it: PanVK lacks it; 2x MSAA made at 4x on Mali, which has no 2x). Last, the kbase
+# fork of Mesa for PanVK
 # on Mali (work/src/mesa-kbase).
 #
 #   gpu/sources.sh DIR      DIR: where iDroid goes (made if missing; an existing one is kept)
