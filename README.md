@@ -56,13 +56,14 @@ above.
 | `VK_LAYER_UT_ikdisplay` | `gpu/display-layer`: gpu-host's swapchain over ikpanel's gralloc buffers | `lib/itouch/gpu/layer/` |
 | `ikbattery` | `helpers/`: sysfs to ikernel's battery link | `bin/` |
 | `ikdnsproxyd` | `helpers/`: netd's DNS protocol, answered by UT's resolver (`--dns-socket`) | `bin/` |
-| audio driver, iDroid's daemons, `reims-graphics.bundle` (iOS, macOS and watchOS builds) | iDroid v0.8's APK (Apple-toolchain builds, `gpu/fetch-idroid.sh`) | `share/itouch/assets/` |
+| `ikcamerad` | `helpers/`: the phone's cameras over Android's Camera2 NDK (libhybris), as iDroid's camera link | `bin/` |
+| audio driver, iDroid's daemons, the camera provider (`ISP.mediacapture`), `reims-graphics.bundle` (iOS, macOS and watchOS builds) | iDroid v0.8's APK (Apple-toolchain builds, `gpu/fetch-idroid.sh`) | `share/itouch/assets/` |
 | `boot.sh`, `ios-run.sh` | `data/` | `share/itouch/` |
 | `libminizip.so.1`, `libplist-2.0.so.4` | Ubuntu 24.04's (IPA archives and their `Info.plist`) | `lib/` |
 
 Everything iTouch writes goes to `~/.local/share/itouch.thekit`. That covers the settings files
-(`no-gpu`, `no-zero-copy`, `device`), `ikpanel.log`, and each device's home with its `root/`,
-`firmware/` and logs (`ikernel.log`, `gpu-host.log`, `fwprep.log`, `dns.log`), named after its
+(`no-gpu`, `no-zero-copy`, `no-camera`, `device`), `ikpanel.log`, and each device's home with its `root/`,
+`firmware/` and logs (`ikernel.log`, `gpu-host.log`, `fwprep.log`, `dns.log`, `camera.log`), named after its
 model: `iphone14-7/`, `ipad14-1/`, `macbookair10-1/`, `watch7-1/`. (iDroid keeps the iPhone's in
 its top directory; a dir per model leaves room for more of each kind.) A system installed before
 devices had homes moves into its own at the next start.

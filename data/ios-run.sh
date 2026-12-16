@@ -9,11 +9,11 @@
 if [ -n "${ITOUCH_APP:-}" ]; then
   A=$ITOUCH_APP
   D=${ITOUCH_DATA:?}
-  IKERNEL=$A/bin/ikernel IKBATTERY=$A/bin/ikbattery IKDNS=$A/bin/ikdnsproxyd GPU=$A/lib/itouch/gpu
+  IKERNEL=$A/bin/ikernel IKBATTERY=$A/bin/ikbattery IKDNS=$A/bin/ikdnsproxyd IKCAMERAD=$A/bin/ikcamerad GPU=$A/lib/itouch/gpu
 else
   A=$(cd "$(dirname "$0")" && pwd)
   D=$A
-  IKERNEL=$A/ikernel IKBATTERY=$A/ikbattery IKDNS=$A/ikdnsproxyd GPU=$A/gpu
+  IKERNEL=$A/ikernel IKBATTERY=$A/ikbattery IKDNS=$A/ikdnsproxyd IKCAMERAD=$A/ikcamerad GPU=$A/gpu
 fi
 H=${ITOUCH_HOME:-$D}
 cd "$H" || exit 1
@@ -84,5 +84,10 @@ if [ -x "$IKDNS" ]; then
   rm -f "$H/dns.sock"
   "$IKDNS" "$H/dns.sock" > "$H/dns.log" 2>&1 &
   set -- --dns-socket "$H/dns.sock" "$@"
+fi
+# The cameras (ikcamerad.c): ikernel connects the guest's capture service to camera.sock beside
+# the root, where boot.sh installed the provider.
+if [ -x "$IKCAMERAD" ] && [ ! -e "$D/no-camera" ] && [ -f "$H/root/System/Library/MediaCapture/ISP.mediacapture" ]; then
+  "$IKCAMERAD" "$H/camera.sock" > "$H/camera.log" 2>&1 &
 fi
 exec "$IKERNEL" --root "$H/root" "$@" $IKERNEL_ARGS /sbin/launchd

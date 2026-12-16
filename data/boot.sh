@@ -11,12 +11,12 @@
 if [ -n "${ITOUCH_APP:-}" ]; then
   A=$ITOUCH_APP
   D=${ITOUCH_DATA:-${XDG_DATA_HOME:-$HOME/.local/share}/itouch.thekit}
-  IKERNEL=$A/bin/ikernel FWPREP=$A/bin/fwprep ASSETS=$A/share/itouch/assets RUN=$A/share/itouch/ios-run.sh
+  IKERNEL=$A/bin/ikernel FWPREP=$A/bin/fwprep CAMERAD=$A/bin/ikcamerad ASSETS=$A/share/itouch/assets RUN=$A/share/itouch/ios-run.sh
   GPU=$A/lib/itouch/gpu
 else
   A=$(cd "$(dirname "$0")" && pwd)
   D=$A
-  IKERNEL=$A/ikernel FWPREP=$A/fwprep ASSETS=$A/assets RUN=$A/ios-run.sh GPU=$A/gpu
+  IKERNEL=$A/ikernel FWPREP=$A/fwprep CAMERAD=$A/ikcamerad ASSETS=$A/assets RUN=$A/ios-run.sh GPU=$A/gpu
 fi
 [ -n "${ITOUCH_APP:-}" ] && export ITOUCH_APP
 export ITOUCH_DATA=$D
@@ -64,6 +64,17 @@ fi
 "$FWPREP" job -root "$R" > fwprep-job.log 2>&1 || echo "fwprep job failed"
 # The IOKit registry of this fwprep, made again where an older one made it.
 "$FWPREP" registry -root "$R" > fwprep-registry.log 2>&1 || echo "fwprep registry failed"
+
+# The phone's cameras, as iDroid's GuestFiles.camera: the provider, the D27 profile made for
+# the lenses ikcamerad finds, and their IOKit services. A file no-camera in the data dir: none.
+if [ $KIND = ios ] && [ ! -e "$D/no-camera" ] && [ -f "$ASSETS/camera/ISP.mediacapture" ] && [ -x "$CAMERAD" ]; then
+  if "$CAMERAD" --caps > camera-capabilities.json 2> fwprep-camera.log && grep -q width camera-capabilities.json; then
+    "$FWPREP" camera "$R" "$ASSETS/camera/ISP.mediacapture" camera-capabilities.json >> fwprep-camera.log 2>&1 ||
+      echo "fwprep camera failed"
+  else
+    echo "no camera for iOS (fwprep-camera.log)"
+  fi
+fi
 
 P="$R/private/var/Managed Preferences/mobile/.GlobalPreferences.plist"
 if [ $KIND = ios ] && ! grep -qs CAEnableDeepFramebuffer "$P"; then

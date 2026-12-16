@@ -3,7 +3,7 @@
 # Copyright (C) 2026 TheKit <thekit@disroot.org>
 #
 # Takes from iDroid's release APK what cannot be built off a Mac: the guest's pieces (the
-# audio driver, iDroid's daemons, the Metal bundle the system loads for the GPU, each for iOS
+# audio driver, iDroid's daemons, the camera provider, the Metal bundle the system loads for the GPU, each for iOS
 # and for macOS, and the watch's bundle; Apple-toolchain builds, ad-hoc signed). ikernel is
 # built (gpu/build.sh); FETCH_IKERNEL=1 takes the APK's.
 # The reims-graphics bundle speaks wire version 3, which the reims-vgpu commit in
@@ -22,11 +22,11 @@ echo "$SHA256  $APK" | sha256sum -c - >/dev/null || { echo "$APK: not iDroid $VE
 X=$(mktemp -d)
 trap 'rm -rf "$X"' EXIT
 unzip -q "$APK" 'lib/arm64-v8a/libikernel.so' 'assets/audio/*' 'assets/audio-mac/*' 'assets/daemons/*' \
-  'assets/daemons-mac/*' 'assets/gpu/*' 'assets/gpu-mac/*' 'assets/gpu-watch/*' -d "$X"
+  'assets/daemons-mac/*' 'assets/camera/*' 'assets/gpu/*' 'assets/gpu-mac/*' 'assets/gpu-watch/*' -d "$X"
 mkdir -p "$OUT/bin" "$OUT/assets"
 [ -n "${FETCH_IKERNEL:-}" ] && install -m 755 "$X/lib/arm64-v8a/libikernel.so" "$OUT/bin/ikernel"
-rm -rf "$OUT"/assets/audio* "$OUT"/assets/daemons* "$OUT"/assets/reims-graphics.bundle "$OUT"/assets/gpu-*
-cp -r "$X"/assets/audio "$X"/assets/audio-mac "$X"/assets/daemons "$X"/assets/daemons-mac "$OUT/assets/"
+rm -rf "$OUT"/assets/audio* "$OUT"/assets/daemons* "$OUT"/assets/camera "$OUT"/assets/reims-graphics.bundle "$OUT"/assets/gpu-*
+cp -r "$X"/assets/audio "$X"/assets/audio-mac "$X"/assets/daemons "$X"/assets/daemons-mac "$X"/assets/camera "$OUT/assets/"
 cp -r "$X/assets/gpu/reims-graphics.bundle" "$OUT/assets/"
 mkdir -p "$OUT/assets/gpu-mac" "$OUT/assets/gpu-watch"
 cp -r "$X/assets/gpu-mac/reims-graphics.bundle" "$OUT/assets/gpu-mac/"

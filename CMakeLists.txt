@@ -41,6 +41,13 @@ target_link_libraries(ikpanel PRIVATE Qt5::Core Qt5::Gui Qt5::Quick Qt5::Network
 add_executable(ikbattery helpers/ikbattery.c)
 add_executable(ikdnsproxyd helpers/ikdnsproxyd.c)
 target_link_libraries(ikdnsproxyd PRIVATE Threads::Threads)
+# The phone's cameras for the guest, Camera2 through libhybris; the stub stands in for the
+# phone's libhybris-common.so.1 at link time only.
+add_library(hybris-link-stub SHARED helpers/hybris-link-stub.c)
+set_target_properties(hybris-link-stub PROPERTIES OUTPUT_NAME hybris-common SOVERSION 1
+  LIBRARY_OUTPUT_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/hybris-stub)
+add_executable(ikcamerad helpers/ikcamerad.c)
+target_link_libraries(ikcamerad PRIVATE hybris-link-stub Threads::Threads)
 
 # gpu-host's swapchain over ikpanel's buffers (zero-copy display).
 find_path(VULKAN_INCLUDE vulkan/vulkan.h)
@@ -64,7 +71,7 @@ if(CLICK_MODE)
     string(REGEX REPLACE "^(lib.+\\.so\\.[0-9]+).*" "\\1" soname ${name})
     install(FILES ${real} DESTINATION lib RENAME ${soname})
   endforeach()
-  install(TARGETS ikpanel ikbattery ikdnsproxyd RUNTIME DESTINATION bin)
+  install(TARGETS ikpanel ikbattery ikdnsproxyd ikcamerad RUNTIME DESTINATION bin)
   if(TARGET VkLayer_ikdisplay)
     install(TARGETS VkLayer_ikdisplay LIBRARY DESTINATION ${GPU_DIR}/layer)
     install(FILES gpu/display-layer/VK_LAYER_UT_ikdisplay.json DESTINATION ${GPU_DIR}/layer)
@@ -103,5 +110,5 @@ if(CLICK_MODE)
     message(WARNING "no libvulkan.so.1 to bundle: the GPU host will not start")
   endif()
 else()
-  install(TARGETS ikpanel ikbattery ikdnsproxyd RUNTIME DESTINATION bin)
+  install(TARGETS ikpanel ikbattery ikdnsproxyd ikcamerad RUNTIME DESTINATION bin)
 endif()
