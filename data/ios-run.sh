@@ -26,6 +26,10 @@ if [ "$KIND" = mac ]; then
   PANEL=${ITOUCH_MAC_PANEL:-1920x1080@416}
   MODE="--mode ${PANEL%@*}"
 fi
+# The cameras (ikcamerad.c), where boot.sh installed the provider. ikernel hides the camera from
+# iOS unless cameracaptured draws on the GPU (its preview graph is Metal).
+CAMERA=
+[ -x "$IKCAMERAD" ] && [ ! -e "$D/no-camera" ] && [ -f "$H/root/System/Library/MediaCapture/ISP.mediacapture" ] && CAMERA=1
 # The Vulkan driver: Turnip on Adreno (KGSL), PanVK on Mali (ARM's kbase driver); none, the CPU.
 VKDRV=
 if [ -e /dev/kgsl-3d0 ]; then
@@ -58,11 +62,11 @@ if [ ! -e "$D/no-gpu" ] && [ -n "$VKDRV" ] && [ -x "$GPU/bin/gpu-host" ]; then
   done
   if grep -q "listening on" gpu-host.log; then
     # What iDroid's Gpu.options gives a GPU boot (the Mac keeps its precompiled pipelines).
-    set -- --gpu "$SOCK" --gpu-not cameracaptured \
-      --system-env RB_DISABLE_GPU=1 --system-env CA_DISABLE_COMPUTE_BLUR=1 \
+    set -- --gpu "$SOCK" --system-env RB_DISABLE_GPU=1 --system-env CA_DISABLE_COMPUTE_BLUR=1 \
       --system-env CA_DISABLE_BACKDROP_COMPUTE=1
     [ "$KIND" = mac ] || set -- "$@" --system-env CA_DISABLE_PRECOMPILED_PIPELINES=1 \
       --system-env CA_DISABLE_COMPRESSED_CG_IMAGES=1
+    [ -n "$CAMERA" ] || set -- "$@" --gpu-not cameracaptured
     echo "ios-run: drawing on the GPU"
   else
     kill $G 2>/dev/null
@@ -85,9 +89,8 @@ if [ -x "$IKDNS" ]; then
   "$IKDNS" "$H/dns.sock" > "$H/dns.log" 2>&1 &
   set -- --dns-socket "$H/dns.sock" "$@"
 fi
-# The cameras (ikcamerad.c): ikernel connects the guest's capture service to camera.sock beside
-# the root, where boot.sh installed the provider.
-if [ -x "$IKCAMERAD" ] && [ ! -e "$D/no-camera" ] && [ -f "$H/root/System/Library/MediaCapture/ISP.mediacapture" ]; then
+# ikernel connects the guest's capture service to camera.sock beside the root.
+if [ -n "$CAMERA" ]; then
   "$IKCAMERAD" "$H/camera.sock" > "$H/camera.log" 2>&1 &
 fi
 exec "$IKERNEL" --root "$H/root" "$@" $IKERNEL_ARGS /sbin/launchd
