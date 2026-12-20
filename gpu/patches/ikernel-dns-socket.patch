@@ -1,16 +1,16 @@
 diff --git a/kernel/bsd_net.cpp b/kernel/bsd_net.cpp
-index c1c48b2f5c96c9e3b291b6e90399cf1aec90ea7e..0868fd891b57a42ab3933a3f04ac4e519da3d78b 100644
+index bdb2353..63b174e 100644
 --- a/kernel/bsd_net.cpp
 +++ b/kernel/bsd_net.cpp
-@@ -45,6 +45,7 @@
+@@ -51,6 +51,7 @@
  #include "vm.h"
  
  namespace idroid { extern char g_exe_path[1024]; }
 +namespace idroid::trap { const char* g_dns_socket = "/dev/socket/dnsproxyd"; }
  
  namespace idroid::trap {
- bool net_lo_reconnect(int fd);
-@@ -2261,7 +2262,10 @@ Sys resolve4(const uint64_t* a) {
+ bool net_route_fd(int fd);
+@@ -4428,7 +4429,10 @@ Sys resolve4(const uint64_t* a) {
    timeval tv{5, 0};
    setsockopt(fd, SOL_SOCKET, SO_SNDTIMEO, &tv, sizeof tv);
    setsockopt(fd, SOL_SOCKET, SO_RCVTIMEO, &tv, sizeof tv);
@@ -19,14 +19,14 @@ index c1c48b2f5c96c9e3b291b6e90399cf1aec90ea7e..0868fd891b57a42ab3933a3f04ac4e51
 +  sockaddr_un server{};
 +  server.sun_family = AF_UNIX;
 +  strncpy(server.sun_path, g_dns_socket, sizeof server.sun_path - 1);
-   char query[320];
-   int n = snprintf(query, sizeof query, "getaddrinfo %.*s ^ 0 2 1 6 0", int(a[5]), name) + 1;
-   char status[4];
+   bool used_android_dns = false;
+   {
+     // DNS resolution can block for seconds on dnsproxyd or UDP nameservers;
 diff --git a/kernel/main.cpp b/kernel/main.cpp
-index 6f1fb04f466cf2bcdcc575e02dfa906b16890a68..bda9782f499d1c95ab8fb739715158b92827a843 100644
+index 702ec22..80d9f80 100644
 --- a/kernel/main.cpp
 +++ b/kernel/main.cpp
-@@ -37,6 +37,7 @@
+@@ -48,6 +48,7 @@
  #include "vm.h"
  
  using namespace idroid;
@@ -34,20 +34,20 @@ index 6f1fb04f466cf2bcdcc575e02dfa906b16890a68..bda9782f499d1c95ab8fb739715158b9
  
  namespace idroid {
  char g_exe_path[1024];
-@@ -48,7 +49,7 @@ void usage() {
-   fprintf(stderr,
+@@ -60,7 +61,7 @@ void usage() {
            "usage: ikernel --root DIR [--log trap,missing,load,vm,path] [-e KEY=VALUE]... "
-           "[--phone-display WxH@SCALE] [--panel-port N] [--panel WxH[@PPI]] [--touch-rotate DEG] [--refresh HZ] [--gpu SOCKET | --gpu-record FILE] [--gpu-not PROGRAM]... [--gpu-only PROGRAM]... "
--          "[--scratch DIR] [--battery-socket PATH] [--torch-socket PATH] [--wifi-socket PATH] "
-+          "[--scratch DIR] [--battery-socket PATH] [--torch-socket PATH] [--wifi-socket PATH] [--dns-socket PATH] "
+           "[--phone-display WxH@SCALE] [--dynamic-island activities|always] [--panel-port N] [--panel-socket PATH] [--audio-socket PATH] [--panel WxH[@PPI]] [--touch-rotate DEG] [--refresh HZ] [--glass-lead US] [--adaptive-phase] [--no-frame-pace] [--serial SERIAL] [--sileo] [--tweaks] [--gpu SOCKET | --gpu-record FILE] [--gpu-not PROGRAM]... [--gpu-only PROGRAM]... "
+           "[--bluetooth-socket PATH] "
+-          "[--scratch DIR] [--pacga-trap] [--battery-socket PATH] [--torch-socket PATH] [--wifi-socket PATH] "
++          "[--scratch DIR] [--pacga-trap] [--battery-socket PATH] [--torch-socket PATH] [--wifi-socket PATH] [--dns-socket PATH] "
+           "[--gamepad SLOT VID PID FLAGS UUID NAME]... [--keyboard SLOT VID PID FLAGS UUID NAME]... [--mouse SLOT VID PID FLAGS UUID NAME]... "
+           "[--avc-decoder] [--hevc-decoder] [--vp9-decoder] [--av1-decoder] "
            "/guest/program [args...]\n");
-   exit(2);
- }
-@@ -145,6 +146,7 @@ int main(int argc, char** argv) {
+@@ -179,6 +180,7 @@ int main(int argc, char** argv) {
      }
      else if (!strcmp(argv[i], "--torch-socket") && i + 1 < argc) torch_socket = argv[++i];
      else if (!strcmp(argv[i], "--wifi-socket") && i + 1 < argc) wifi_socket = argv[++i];
 +    else if (!strcmp(argv[i], "--dns-socket") && i + 1 < argc) trap::g_dns_socket = argv[++i];
-     else if (!strcmp(argv[i], "--refresh") && i + 1 < argc) {
-       // The panel's refresh rate. The framebuffer here reports no timing, so Core Animation
-       // takes its display's beat from its default (60 a second) or from this variable of its
+     else if ((!strcmp(argv[i], "--keyboard") || !strcmp(argv[i], "--mouse") || !strcmp(argv[i], "--gamepad")) &&
+              i + 6 < argc) {
+       bool mouse = !strcmp(argv[i], "--mouse"), pad = !strcmp(argv[i], "--gamepad");

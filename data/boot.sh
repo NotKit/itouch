@@ -53,13 +53,17 @@ stop
 mkdir -p "$H" && cd "$H" || exit 1
 
 # iDroid's guest files, as its GuestFiles.install: the speaker's driver and its daemons are
-# built for iOS or for macOS; a watch takes neither.
+# built for iOS or for macOS, the gamepad plugin for iOS; a watch takes none.
 if [ $KIND != watch ]; then
   SUF=; [ $KIND = mac ] && SUF=-mac
   rm -rf "$R/Library/Audio/Plug-Ins/HAL/iDroidAudio.driver"
   mkdir -p "$R/Library/Audio/Plug-Ins/HAL" "$R/usr/libexec"
   cp -r "$ASSETS/audio$SUF/iDroidAudio.driver" "$R/Library/Audio/Plug-Ins/HAL/"
   cp "$ASSETS/daemons$SUF"/* "$R/usr/libexec/" && chmod 755 "$R"/usr/libexec/idroid-*
+  if [ $KIND = ios ] && [ -d "$ASSETS/gamepad" ]; then
+    mkdir -p "$R/System/Library/HIDPlugins/ServiceFilters"
+    cp -r "$ASSETS/gamepad"/* "$R/System/Library/HIDPlugins/ServiceFilters/"
+  fi
 fi
 "$FWPREP" job -root "$R" > fwprep-job.log 2>&1 || echo "fwprep job failed"
 # The IOKit registry of this fwprep, made again where an older one made it.

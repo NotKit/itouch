@@ -1,5 +1,5 @@
 diff --git a/crates/reims-vgpu-c/Cargo.toml b/crates/reims-vgpu-c/Cargo.toml
-index e5725f9fa89db1de0f1b416199893d847192ad9c..9ceb26798b5b0c3d0d33789114cbb624f9bab529 100644
+index f12aff0..cb708d9 100644
 --- a/crates/reims-vgpu-c/Cargo.toml
 +++ b/crates/reims-vgpu-c/Cargo.toml
 @@ -21,6 +21,7 @@ macos-sdl = ["reims-vgpu/macos-sdl"]
@@ -11,10 +11,10 @@ index e5725f9fa89db1de0f1b416199893d847192ad9c..9ceb26798b5b0c3d0d33789114cbb624
  [dependencies]
  reims-vgpu.workspace = true
 diff --git a/crates/reims-vgpu-c/src/window.rs b/crates/reims-vgpu-c/src/window.rs
-index cd5cea0b5bb22aead9486c5cedd04bed9b763bfa..83b3ae6f1884545f849850655dbd4f15b98b96da 100644
+index 53ba7da..7c02bc3 100644
 --- a/crates/reims-vgpu-c/src/window.rs
 +++ b/crates/reims-vgpu-c/src/window.rs
-@@ -309,14 +309,14 @@ pub(crate) fn window_callbacks(t: &Arc<Table>, c: &RvgWindowCallbacks) -> Window
+@@ -349,14 +349,14 @@ pub(crate) fn window_callbacks(t: &Arc<Table>, c: &RvgWindowCallbacks) -> Window
  }
  
  /// The library's take of the host's `ANativeWindow` (`reims-vgpu-window`'s `native/android.rs`).
@@ -32,10 +32,10 @@ index cd5cea0b5bb22aead9486c5cedd04bed9b763bfa..83b3ae6f1884545f849850655dbd4f15
  
  /// On Android, gives the library the window the device's display is drawn into: `a_native_window`,
 diff --git a/crates/reims-vgpu-graphics/src/device.rs b/crates/reims-vgpu-graphics/src/device.rs
-index 281774ea9d94f782ac9b7e2fc4ee6fdf0673c678..b057df430175402850f25d98ea3747c7a320e2cd 100644
+index e0cc595..fc90ec1 100644
 --- a/crates/reims-vgpu-graphics/src/device.rs
 +++ b/crates/reims-vgpu-graphics/src/device.rs
-@@ -2856,7 +2856,7 @@ impl<'a> QueueClaim<'a> {
+@@ -3198,7 +3198,7 @@ impl<'a> QueueClaim<'a> {
  impl CompleteAnswer {
      /// Android's host can release this source early only after a window draw has read it.
      /// The control-ring sequence number identifies the present even across a host timeout.
@@ -45,10 +45,10 @@ index 281774ea9d94f782ac9b7e2fc4ee6fdf0673c678..b057df430175402850f25d98ea3747c7
          let shared = self.shared.clone();
          let epoch = self.epoch;
 diff --git a/crates/reims-vgpu-vulkan/src/os/linux.rs b/crates/reims-vgpu-vulkan/src/os/linux.rs
-index 6080fe93ab81a0aba5f77d17ac95d682201a9c7e..3441a72ceab38ffbf253df08e2d50dcc4af0e71c 100644
+index 095723f..b2cbe86 100644
 --- a/crates/reims-vgpu-vulkan/src/os/linux.rs
 +++ b/crates/reims-vgpu-vulkan/src/os/linux.rs
-@@ -46,7 +46,8 @@ pub(crate) use vm::tests::{PAGE, mapped, writable};
+@@ -49,7 +49,8 @@ pub(crate) use vm::tests::{PAGE, mapped, writable};
  /// `VK_KHR_surface`, each asked for where the loader lists it (`crate::os`'s `wsi`): Wayland's,
  /// XCB's and Xlib's, so a window opens over whichever the window library picks.
  #[cfg(not(target_os = "android"))]
@@ -59,24 +59,56 @@ index 6080fe93ab81a0aba5f77d17ac95d682201a9c7e..3441a72ceab38ffbf253df08e2d50dcc
      ash::khr::xcb_surface::NAME,
      ash::khr::xlib_surface::NAME,
 diff --git a/crates/reims-vgpu-window/Cargo.toml b/crates/reims-vgpu-window/Cargo.toml
-index b77bd3a7c3c321808d98b3402b28d53568cbf497..bd573b2ef968f23dbc00989ce1d119be07412734 100644
+index 4c33690..4eb3449 100644
 --- a/crates/reims-vgpu-window/Cargo.toml
 +++ b/crates/reims-vgpu-window/Cargo.toml
-@@ -51,6 +51,9 @@ sdl-no-link = ["sdl3-sys?/no-link"]
+@@ -53,6 +53,10 @@ sdl-no-link = ["sdl3-sys?/no-link"]
  # are AppKit's: `reims-vgpu` and `reims-vgpu-c` forward it as their default, so
  # `cargo build -p reims-vgpu-c --no-default-features` builds the library without SDL.
  macos-sdl = ["dep:sdl3-sys"]
 +# Linux without a window system: the display's window is a headless Vulkan surface the host
 +# sizes (rvg_android_set_native_window with a {width, height} pair), as Android's ANativeWindow.
-+linux-headless = []
++# No SDL is built or linked.
++linux-headless = ["sdl-no-link"]
+ # The compositor that stands in for the host's behind the window's plane (`direct::stand_in`), for
+ # `reims-vgpu`'s tests of its sink's direct route.
+ testkit = []
+diff --git a/crates/reims-vgpu-window/src/icon.rs b/crates/reims-vgpu-window/src/icon.rs
+index 8ce75a2..e723d78 100644
+--- a/crates/reims-vgpu-window/src/icon.rs
++++ b/crates/reims-vgpu-window/src/icon.rs
+@@ -23,7 +23,7 @@
+ #[cfg(target_os = "macos")]
+ pub(crate) const PNG: &[u8] = include_bytes!("../icon/reims-vgpu-macos-512.png");
+ /// The icon's PNG on this OS (the module doc).
+-#[cfg(any(target_os = "linux", target_os = "windows"))]
++#[cfg(any(all(target_os = "linux", not(feature = "linux-headless")), target_os = "windows"))]
+ pub(crate) const PNG: &[u8] = include_bytes!("../icon/reims-vgpu-256.png");
  
- # The window's AppKit side (`native/macos.rs`): AppKit, Core Animation, CoreGraphics and Carbon.
- [target.'cfg(target_os = "macos")'.dependencies]
+ /// The icon's width and height in pixels on this OS (the module doc).
+@@ -47,7 +47,7 @@ pub(crate) fn image() -> Option<objc2::rc::Retained<objc2_app_kit::NSImage>> {
+ 
+ /// The icon, decoded by SDL, as a surface the caller destroys; `None` where SDL cannot decode it,
+ /// SDL's error saying why.
+-#[cfg(any(target_os = "linux", target_os = "windows"))]
++#[cfg(any(all(target_os = "linux", not(feature = "linux-headless")), target_os = "windows"))]
+ pub(crate) fn surface() -> Option<std::ptr::NonNull<sdl3_sys::everything::SDL_Surface>> {
+     use sdl3_sys::everything::{SDL_IOFromConstMem, SDL_LoadPNG_IO};
+ 
+@@ -141,7 +141,7 @@ mod tests {
+     }
+ 
+     /// The decoded icon's size, and the alpha of its top-left pixel and of its centre's.
+-    #[cfg(any(target_os = "linux", target_os = "windows"))]
++    #[cfg(any(all(target_os = "linux", not(feature = "linux-headless")), target_os = "windows"))]
+     fn decoded() -> ((usize, usize), u8, u8) {
+         use sdl3_sys::everything::{
+             SDL_ConvertSurface, SDL_DestroySurface, SDL_PIXELFORMAT_RGBA32,
 diff --git a/crates/reims-vgpu-window/src/lib.rs b/crates/reims-vgpu-window/src/lib.rs
-index d084e8964a5d4d5a603cdbcb1f03f8e13174bc18..a22d46cdd993f091d240e58f4db98e6825cceeb0 100644
+index c3133e3..8d830a6 100644
 --- a/crates/reims-vgpu-window/src/lib.rs
 +++ b/crates/reims-vgpu-window/src/lib.rs
-@@ -72,7 +72,7 @@ pub mod winsys;
+@@ -78,7 +78,7 @@ pub mod winsys;
  // The SDL3 window: Linux's and Windows's (`native/sdl_thread.rs`), and macOS's with the
  // `macos-sdl` feature, behind `REIMS_VGPU_WINDOW_IMPL`.
  #[cfg(any(
@@ -85,17 +117,17 @@ index d084e8964a5d4d5a603cdbcb1f03f8e13174bc18..a22d46cdd993f091d240e58f4db98e68
      target_os = "windows",
      all(target_os = "macos", feature = "macos-sdl")
  ))]
-@@ -88,7 +88,7 @@ pub use handle::{DrawnCursor, DrawnOverlay, FrameSink, Glyph, PixelRect, Window}
+@@ -103,7 +103,7 @@ pub use handle::{DrawnCursor, DrawnOverlay, FrameSink, Glyph, PixelRect, Window}
  pub use native::replace_native_window;
  /// On Android, the host's `ANativeWindow` for the window of the next display that opens one
  /// (`native/android.rs`).
 -#[cfg(target_os = "android")]
 +#[cfg(any(target_os = "android", all(target_os = "linux", feature = "linux-headless")))]
  pub use native::set_native_window;
- pub use present::{Drawn, Presenter, VulkanTarget, WindowSystem};
+ pub use present::{Drawn, Look, Presenter, VulkanTarget, WindowSystem};
  pub use screens::HostScreen;
 diff --git a/crates/reims-vgpu-window/src/native.rs b/crates/reims-vgpu-window/src/native.rs
-index 29a6cc72cb6bc4dec93e7bf911aceed2261c5f37..ee802a93f598a4ad9093c86d2a1344a0762631bb 100644
+index f8e2bf6..7e80fb6 100644
 --- a/crates/reims-vgpu-window/src/native.rs
 +++ b/crates/reims-vgpu-window/src/native.rs
 @@ -16,13 +16,13 @@
@@ -115,13 +147,15 @@ index 29a6cc72cb6bc4dec93e7bf911aceed2261c5f37..ee802a93f598a4ad9093c86d2a1344a0
  mod sdl_thread;
  #[cfg(target_os = "windows")]
  mod windows;
-@@ -30,17 +30,19 @@ mod windows;
+@@ -30,19 +30,21 @@ mod windows;
  // What the OS adds under the SDL thread's windows: the window system they open through, the GPU
  // its compositor composites on, its names for the release chord's keys in the title, and on Linux
- // the rates a screen's DRM connector lists.
+ // the rates a screen's DRM connector lists and an X11 window's resize steps.
 -#[cfg(target_os = "linux")]
 +#[cfg(all(target_os = "linux", not(feature = "linux-headless")))]
- use linux::{HOST_OS, compositor_device, connector_rates, window_system};
+ use linux::{
+     HOST_OS, ask_x11_steps, compositor_device, connector_rates, direct_plane, window_system,
+ };
  #[cfg(target_os = "windows")]
  use windows::{HOST_OS, compositor_device, window_system};
  
@@ -137,7 +171,7 @@ index 29a6cc72cb6bc4dec93e7bf911aceed2261c5f37..ee802a93f598a4ad9093c86d2a1344a0
  #[cfg(all(target_os = "macos", feature = "macos-sdl"))]
  pub(crate) use macos::sdl as sdl_os;
  #[cfg(target_os = "macos")]
-@@ -48,7 +50,7 @@ pub(crate) use macos::{
+@@ -52,7 +54,7 @@ pub(crate) use macos::{
      Surface, close, cursor_changed, guest_mode_changed, host_screens, input_takes, is_iso_keyboard,
      launched, monitored_events, now, open, pointer_dropped, quit_requested, screens_changed,
  };
@@ -147,7 +181,7 @@ index 29a6cc72cb6bc4dec93e7bf911aceed2261c5f37..ee802a93f598a4ad9093c86d2a1344a0
      Surface, close, cursor_changed, guest_mode_changed, host_screens, now, open, pointer_dropped,
      sdl as sdl_os,
 diff --git a/crates/reims-vgpu-window/src/native/android.rs b/crates/reims-vgpu-window/src/native/android.rs
-index acb2e7e9352307793e67e2891988cd52f4d4da63..1085a8bc8bdced65afe38065d4d3777b7112bed4 100644
+index acb2e7e..1085a8b 100644
 --- a/crates/reims-vgpu-window/src/native/android.rs
 +++ b/crates/reims-vgpu-window/src/native/android.rs
 @@ -61,6 +61,7 @@ const REFRESH_HZ: f64 = 60.0;
@@ -258,7 +292,7 @@ index acb2e7e9352307793e67e2891988cd52f4d4da63..1085a8bc8bdced65afe38065d4d3777b
      /// The window, until a display's window takes it at its opening ([`open`]).
      window: Option<NativeWindow>,
 diff --git a/crates/reims-vgpu/Cargo.toml b/crates/reims-vgpu/Cargo.toml
-index 1727525d8348db452d6c649a911c3468e3b8cfbc..86032b738103242d3a588d2d09443bc8153e7d3c 100644
+index cd1c242..c6d17e0 100644
 --- a/crates/reims-vgpu/Cargo.toml
 +++ b/crates/reims-vgpu/Cargo.toml
 @@ -19,6 +19,7 @@ testkit = ["reims-vgpu-vulkan/testkit", "reims-vgpu-video/testkit"]
@@ -270,10 +304,10 @@ index 1727525d8348db452d6c649a911c3468e3b8cfbc..86032b738103242d3a588d2d09443bc8
  [dependencies]
  reims-vgpu-window.workspace = true
 diff --git a/crates/reims-vgpu/src/graphics.rs b/crates/reims-vgpu/src/graphics.rs
-index 2579337dac3af427f1c5a9b40603b40e7a4a206b..78c5ac4f3f56ed81e08c261c5147738634221a30 100644
+index 56cda1d..d3be041 100644
 --- a/crates/reims-vgpu/src/graphics.rs
 +++ b/crates/reims-vgpu/src/graphics.rs
-@@ -2553,11 +2553,11 @@ pub(crate) struct DisplayHold {
+@@ -2812,11 +2812,11 @@ pub(crate) struct DisplayHold {
  #[derive(Default)]
  struct DisplayHoldAnswers {
      released: Vec<DrainAnswer>,
@@ -287,16 +321,16 @@ index 2579337dac3af427f1c5a9b40603b40e7a4a206b..78c5ac4f3f56ed81e08c261c51477386
  impl DisplayHold {
      fn notify_copied(&self) {
          let notice = self.answers.lock().copied.take();
-@@ -3108,7 +3108,7 @@ impl<P: Platform> DrawnPresents<P> {
-             return;
-         }
-         let finished = Box::new(move |_info: CompletedInfo| {
+@@ -3402,7 +3402,7 @@ impl<P: Platform> DrawnPresents<P> {
+             {
+                 hold.stamps.drawn(clock.answers.now());
+             }
 -            #[cfg(target_os = "android")]
 +            #[cfg(any(target_os = "android", all(target_os = "linux", feature = "linux-headless")))]
-             if _info.status
-                 == reims_vgpu_vulkan::core::platform::types::CommandBufferStatus::COMPLETED
+             if info.status == CommandBufferStatus::COMPLETED
                  && let Some(source) = &hold
-@@ -5687,7 +5687,7 @@ impl<P: ApiPlatform> GraphicsControl<P> {
+             {
+@@ -6239,7 +6239,7 @@ impl<P: ApiPlatform> GraphicsControl<P> {
                  // Its block is held from here, before the texture's destroy and the block's
                  // release can come: the present shows it later.
                  let shown = presented.hold(texture, view, span, queued);
@@ -306,10 +340,10 @@ index 2579337dac3af427f1c5a9b40603b40e7a4a206b..78c5ac4f3f56ed81e08c261c51477386
                      shown.hold.answers.lock().copied = Some(answer.android_copy_notice());
                  }
 diff --git a/crates/reims-vgpu/src/lib.rs b/crates/reims-vgpu/src/lib.rs
-index 9fc1a3b8bedf24fa160bb5e2281ddab3508d8488..cb8fed53683d5ed297b4ed0e2dcdf1e8b76da9ca 100644
+index 339ebaa..f73f641 100644
 --- a/crates/reims-vgpu/src/lib.rs
 +++ b/crates/reims-vgpu/src/lib.rs
-@@ -63,7 +63,7 @@ pub use reims_vgpu_window::replace_native_window as replace_android_native_windo
+@@ -66,7 +66,7 @@ pub use reims_vgpu_window::replace_native_window as replace_android_native_windo
  /// On Android, gives the library the host's `ANativeWindow`, which the window of the next
  /// device made with one draws into (`reims-vgpu-window`'s `native/android.rs`); the C API's
  /// `rvg_android_set_native_window`.

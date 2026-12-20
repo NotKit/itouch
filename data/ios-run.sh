@@ -61,11 +61,14 @@ if [ ! -e "$D/no-gpu" ] && [ -n "$VKDRV" ] && [ -x "$GPU/bin/gpu-host" ]; then
     sleep 0.1; i=$((i + 1))
   done
   if grep -q "listening on" gpu-host.log; then
-    # What iDroid's Gpu.options gives a GPU boot (the Mac keeps its precompiled pipelines).
+    # What iDroid's Gpu.addRenderingEnvironment gives a GPU boot with Mesa's drivers (the Mac
+    # keeps its precompiled pipelines; iOS clamps vibrancy for the 8-bit framebuffer).
     set -- --gpu "$SOCK" --system-env RB_DISABLE_GPU=1 --system-env CA_DISABLE_COMPUTE_BLUR=1 \
-      --system-env CA_DISABLE_BACKDROP_COMPUTE=1
+      --system-env CA_DISABLE_BACKDROP_COMPUTE=1 --system-env CA_DISABLE_COMPUTE_COPY_BASE_MIP=1 \
+      --system-env CA_DISABLE_COMPUTE_DOWNSAMPLE_BLUR=1
     [ "$KIND" = mac ] || set -- "$@" --system-env CA_DISABLE_PRECOMPILED_PIPELINES=1 \
       --system-env CA_DISABLE_COMPRESSED_CG_IMAGES=1
+    [ "$KIND" = ios ] && set -- "$@" --system-env CA_VIBRANT_CLAMP_LIMIT=1
     [ -n "$CAMERA" ] || set -- "$@" --gpu-not cameracaptured
     echo "ios-run: drawing on the GPU"
   else

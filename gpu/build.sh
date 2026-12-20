@@ -47,8 +47,10 @@ fi
 
 if want fwprep; then
   # Static, with lzfse through cgo; FWPREP_DROP_IMAGES is gpu/patches/idroid.patch's.
+  # with-apfs.sh builds it against iDroid's patched go-apfs, as its build-fwprep.sh does. Go's
+  # own user and DNS lookups: a static glibc's NSS would load the phone's other glibc.
   (cd "$IDROID/tools/fwprep" &&
-    CGO_ENABLED=1 GOOS=linux GOARCH=arm64 CC=$CC go build -trimpath \
+    CGO_ENABLED=1 GOOS=linux GOARCH=arm64 CC=$CC ./with-apfs.sh build -trimpath -tags osusergo,netgo \
       -ldflags='-s -w -extldflags=-static' -o "$OUT/bin/fwprep" . 2>&1 |
     grep -v -e "__packed" -e "cdefs.h" -e "lzfse-cgo" || true)
   [ -x "$OUT/bin/fwprep" ]
@@ -114,7 +116,8 @@ fi
 # PanVK for Mali on ARM's kbase driver, from the kbase fork of Mesa (gpu/sources.sh). Its
 # shaders are precompiled at build time by mesa_clc, vtn_bindgen2 and panfrost_compile, built
 # for the build machine first (LLVM, clang, libclc and SPIRV-LLVM-Translator). Needs arm64
-# libdrm too: the system's, else Mesa's libdrm subproject. MESA_KBASE_ARGS adds meson options.
+# libdrm too: the system's, else Mesa's libdrm subproject. Without panfrost's Rust parts (they
+# want rust and bindgen for the target). MESA_KBASE_ARGS adds meson options.
 if want panvk; then
   K=${MESA_KBASE_BUILD:-$OUT/.mesa-kbase}
   KSRC=${MESA_KBASE_SRC:-$SRC/mesa-kbase}
@@ -124,7 +127,8 @@ if want panvk; then
     -Dmesa-clc=enabled -Dinstall-mesa-clc=true -Dprecomp-compiler=enabled -Dinstall-precomp-compiler=true \
     -Dallow-fallback-for=libdrm \
     -Degl=disabled -Dglx=disabled -Dgles1=disabled -Dgles2=disabled -Dopengl=false -Dgbm=disabled \
-    -Dzstd=disabled -Dxmlconfig=disabled -Dexpat=disabled -Dvalgrind=disabled -Dlibunwind=disabled
+    -Dzstd=disabled -Dxmlconfig=disabled -Dexpat=disabled -Dvalgrind=disabled -Dlibunwind=disabled \
+    -Dpanfrost-rust=false
   ninja -C "$K/host" src/compiler/clc/mesa_clc src/compiler/spirv/vtn_bindgen2 \
     src/panfrost/clc/panfrost_compile
   mkdir -p "$K/tools"
@@ -137,7 +141,7 @@ if want panvk; then
     -Dallow-fallback-for=libdrm \
     -Degl=disabled -Dglx=disabled -Dgles1=disabled -Dgles2=disabled -Dopengl=false -Dgbm=disabled \
     -Dzstd=disabled -Dxmlconfig=disabled -Dexpat=disabled -Dvalgrind=disabled -Dlibunwind=disabled \
-    ${MESA_KBASE_ARGS:-}
+    -Dpanfrost-rust=false ${MESA_KBASE_ARGS:-}
   PATH="$K/tools:$PATH" ninja -C "$K/build" src/panfrost/vulkan/libvulkan_panfrost.so
   cp "$K/build/src/panfrost/vulkan/libvulkan_panfrost.so" "$OUT/gpu/lib/"
 fi

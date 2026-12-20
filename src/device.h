@@ -30,29 +30,32 @@ inline const QVector<Device>& devices() {
       {"iPhone14,7", "iPhone 14", "iOS", "27.2.1", "24B156",
        "https://updates.cdn-apple.com/2026FallFCS/c88fcdd7-5c0b-4f57-81f3-42fc081327fc/"
        "iPhone14,7_27.2.1_24B156_Restore.ipsw",
-       {"Firmware/all_flash/DeviceTree.d27ap.im4p", "141-09773-235.dmg.aea", "141-10327-223.dmg.aea"},
-       {14'487'942'246LL, 7'641'786'443LL, 1'500'000'000LL, 10'000'000LL, 300'000'000LL},
-       34'000'000'000LL, 51588LL + 2415919104LL + 8388608000LL},
-      // The phone's chip and build, as iPadOS; laid out as the phone's firmware.
+       {"Firmware/all_flash/DeviceTree.d27ap.im4p", "141-08824-252.dmg", "141-09773-235.dmg.aea",
+        "141-10327-223.dmg.aea"},
+       {14'487'942'246LL, 6'388'701'698LL, 10'000'000LL, 10'000'000LL, 300'000'000LL},
+       34'000'000'000LL, 51588LL + 8965061LL + 2415919104LL + 8388608000LL},
+      // The phone's chip and build, as iPadOS; laid out as the phone's firmware, App (Safari)
+      // cryptex and all.
       {"iPad14,1", "iPad mini (6th generation)", "iPadOS", "27.2.1", "24B156",
        "https://updates.cdn-apple.com/2026FallFCS/3817acb0-03ca-45b0-9e74-e37622c5d7a6/"
        "iPad_Fall_2021_27.2.1_24B156_Restore.ipsw",
-       {"Firmware/all_flash/DeviceTree.j310ap.im4p", "141-09336-234.dmg.aea", "141-10472-224.dmg.aea"},
-       {14'487'942'246LL, 7'641'786'443LL, 1'500'000'000LL, 10'000'000LL, 300'000'000LL},
-       34'000'000'000LL, 40094LL + 2415919104LL + 8053063680LL},
+       {"Firmware/all_flash/DeviceTree.j310ap.im4p", "141-08824-252.dmg", "141-09336-234.dmg.aea",
+        "141-10472-224.dmg.aea"},
+       {14'487'942'246LL, 6'388'701'698LL, 10'000'000LL, 10'000'000LL, 300'000'000LL},
+       34'000'000'000LL, 40094LL + 8965061LL + 2415919104LL + 8053063680LL},
       // MacBook Air (M1): OS and App (Safari) cryptexes. The landscape panel follows the screen.
       {"MacBookAir10,1", "MacBook Air", "macOS", "27.2.1", "26B131",
        "https://updates.cdn-apple.com/2026FallFCS/c202a724-db7e-4d56-917b-110aa0226507/"
        "UniversalMac_27.2.1_26B131_Restore.ipsw",
        {"Firmware/all_flash/DeviceTree.j313ap.im4p", "141-12233-179.dmg", "141-12293-176.dmg.aea",
         "141-12228-174.dmg.aea"},
-       {18'000'000'000LL, 6'440'000'000LL, 1'500'000'000LL, 10'000'000LL, 300'000'000LL},
+       {18'000'000'000LL, 6'440'000'000LL, 10'000'000LL, 10'000'000LL, 300'000'000LL},
        42'000'000'000LL, 43125LL + 32865328LL + 2415919104LL + 11274289152LL},
       {"Watch7,1", "Apple Watch Series 9", "watchOS", "27.2", "24S118",
        "https://updates.cdn-apple.com/2026FallFCS/fullrestores/142-48899/8300757E-0764-4393-ACB8-F3B486BF7D19/"
        "Watch7,1_27.2_24S118_Restore.ipsw",
        {"Firmware/all_flash/DeviceTree.n207sap.im4p", "141-08453-168.dmg.aea"},
-       {11'201'016'522LL, 0, 1'200'000'000LL, 10'000'000LL, 300'000'000LL},
+       {11'201'016'522LL, 0, 10'000'000LL, 10'000'000LL, 300'000'000LL},
        18'000'000'000LL, 39628LL + 5033164800LL},
   };
   return all;

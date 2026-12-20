@@ -1,21 +1,25 @@
 diff --git a/gpu/host/gpu-host.cpp b/gpu/host/gpu-host.cpp
-index 204e75501da92806e08cdaeba5b2a2684cbb9d20..1644c58b9c13411e8d1f0bd6c3a865bccaac5dd2 100644
+index bdc635f..a8499cb 100644
 --- a/gpu/host/gpu-host.cpp
 +++ b/gpu/host/gpu-host.cpp
-@@ -94,7 +94,41 @@
+@@ -100,7 +100,51 @@
  
- #include "gpu_link.h"
- 
+ #include "control_wait.hpp"
+ #include "display_events.hpp"
 +#ifdef __ANDROID__
  #include "display_out.hpp"
 +#else
++#include "display_link.h"
++
 +// Linux (Ubuntu Touch): the library's window is a headless Vulkan surface of the panel's size,
 +// whose swapchain the VK_LAYER_UT_ikdisplay layer backs with the buffers of the program that shows
 +// them (ikpanel). The display shows while the layer has that program, or finds it listening
 +// ($IKDISPLAY_LAYER_SO, the layer's library, loaded here first so that its state can be asked);
 +// without the layer, or without the program, the pictures go through ikernel's panel link.
++// The layer tells no swap's time on the glass: kShown is unsupported, ikernel times them itself.
 +class DisplayOut {
 + public:
++  using Shown = idroid::gpulink::Shown;
 +  explicit DisplayOut(void (*say)(const char*, ...)) : say_(say) {}
 +  bool start(uint32_t width, uint32_t height, const std::string&) {
 +    const char* so = getenv("IKDISPLAY_LAYER_SO");
@@ -32,8 +36,14 @@ index 204e75501da92806e08cdaeba5b2a2684cbb9d20..1644c58b9c13411e8d1f0bd6c3a865bc
 +  uint32_t width() const { return size_[0]; }
 +  uint32_t height() const { return size_[1]; }
 +  void* window() { return size_; }  // the {width, height} the library's headless window takes
-+  bool showing() { return attached_ && attached_() != 0; }
-+  void note_presented() {}
++  int64_t display_period_ns() const { return 0; }
++  bool showing() const { return attached_ && attached_() != 0; }
++  bool wait_until_showing(std::chrono::milliseconds) const { return showing(); }
++  void note_presented(uint32_t, uint64_t = 0) {}
++  void forget_presented(uint32_t) {}
++  void note_drawn(uint32_t) {}
++  int take_shown(Shown*, int, uint64_t, unsigned) { return 0; }
++  void hide() {}
 +
 + private:
 +  void (*say_)(const char*, ...);
@@ -42,27 +52,40 @@ index 204e75501da92806e08cdaeba5b2a2684cbb9d20..1644c58b9c13411e8d1f0bd6c3a865bc
 +};
 +#endif
  #include "frame_hint.hpp"
- 
- // SIGUSR2: every thread's frames (module + offset), for a call that never comes back from the
+ #include "frame_trace.hpp"
+ #include "gpu_perf.hpp"
+@@ -728,7 +772,11 @@ class Host {
+           break;
+         }
+         case gpulink::kShown: {
++#ifdef __ANDROID__
+           if (!display_out_) {
++#else
++          if (true) {  // DisplayOut above
++#endif
+             rp.result = kIOReturnUnsupported;
+             break;
+           }
 diff --git a/tools/fwprep/install.go b/tools/fwprep/install.go
-index 7946ff02a4d94d36715d25e0dde016fe4a6ba75a..cb5befdc1e7e25125984169a90935202437d177a 100644
+index 7ae359a..64b23fe 100644
 --- a/tools/fwprep/install.go
 +++ b/tools/fwprep/install.go
-@@ -214,6 +214,13 @@ func install(args []string) error {
+@@ -221,6 +221,14 @@ func install(args []string) error {
  	if err != nil {
  		return fmt.Errorf("system volume: %w", err)
  	}
-+	// Low-space hosts: drop each image once it is unpacked.
++	// Low-space hosts: drop each image once it is unpacked, not all of them at the end.
 +	drop := func(name string) {
-+		if os.Getenv("FWPREP_DROP_IMAGES") != "" && !*local {
++		if os.Getenv("FWPREP_DROP_IMAGES") != "" && !*keep && !*local {
 +			os.Remove(img(name))
++			os.Remove(img(name) + ".key")
 +		}
 +	}
 +	drop(fw.systemImage)
  
  	// The OS cryptex, where the System volume's System/Cryptexes/OS points, and the shared
  	// cache in it; without one the cache is on the System volume.
-@@ -235,6 +242,7 @@ func install(args []string) error {
+@@ -242,6 +250,7 @@ func install(args []string) error {
  		if err != nil {
  			return fmt.Errorf("OS cryptex: %w", err)
  		}
@@ -70,7 +93,7 @@ index 7946ff02a4d94d36715d25e0dde016fe4a6ba75a..cb5befdc1e7e25125984169a90935202
  		cacheDir = filepath.Join(cryptexRoot, cryptexCache)
  		if *device == macDevice {
  			linkDir := filepath.Join(*root, "System/Cryptexes")
-@@ -259,6 +267,7 @@ func install(args []string) error {
+@@ -275,6 +284,7 @@ func install(args []string) error {
  			if err != nil {
  				return fmt.Errorf("App cryptex: %w", err)
  			}
