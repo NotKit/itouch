@@ -163,6 +163,14 @@ void FirmwareDownload::readCentralDirectory() {
     if (r->error() != QNetworkReply::NoError) return retryLater(r->errorString());
     archiveSize_ = r->header(QNetworkRequest::ContentLengthHeader).toLongLong();
     if (archiveSize_ < 65536) return fail(tr("The firmware is not on Apple's server any more"));
+    if (device_.ota()) {
+      // The whole file is the one member. No CRC of it: fwprep checks its HMACs as it unpacks.
+      if (archiveSize_ != device_.downloadSize) return fail(tr("The firmware on Apple's server has changed"));
+      Member m;
+      m.csize = m.usize = total_ = archiveSize_;
+      members_ = {{device_.members[0], m}};
+      return nextMember();
+    }
     fetchRange(archiveSize_ - 65536, 65536, [this](const QByteArray& tail) {
       const int e = tail.lastIndexOf(QByteArray("PK\x05\x06", 4));
       if (e < 0) return fail(tr("The firmware archive has no directory"));
@@ -224,6 +232,7 @@ void FirmwareDownload::nextMember() {
   for (const QString& name : device_.members) {
     if (QFileInfo::exists(fileFor(device_, name))) continue;
     const Member m = members_.value(name);
+    if (device_.ota()) return fetchMember(name, 0);
     fetchRange(m.header, 30, [this, name](const QByteArray& lh) {
       if (le<quint32>(lh, 0) != 0x04034b50) return fail(tr("A broken member in the firmware archive"));
       const Member& m = members_[name];
@@ -272,6 +281,10 @@ void FirmwareDownload::fetchMember(const QString& name, qint64 dataAt) {
 
 // Off the UI's thread: gigabytes to read, maybe to inflate.
 void FirmwareDownload::verify(const QString& name) {
+  if (device_.ota()) {
+    if (!QFile::rename(partFor(device_, name), fileFor(device_, name))) return fail(QStringLiteral("rename"));
+    return nextMember();
+  }
   setPhase(QStringLiteral("verifying"));
   if (verifier_.joinable()) verifier_.join();
   const Member m = members_.value(name);

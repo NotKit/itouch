@@ -12,6 +12,7 @@ class Setup : public QObject {
   Q_PROPERTY(QVariantList devices READ devices NOTIFY changed)
   Q_PROPERTY(int device READ device WRITE setDevice NOTIFY changed)
   Q_PROPERTY(bool hasSystem READ hasSystem NOTIFY changed)
+  Q_PROPERTY(bool tv READ tv NOTIFY changed)  // touches are its remote's keys
   Q_PROPERTY(bool ios READ ios NOTIFY changed)  // the device takes apps (IPAs)
   Q_PROPERTY(bool downloaded READ downloaded NOTIFY changed)
   Q_PROPERTY(double freeBytes READ freeBytes NOTIFY changed)
@@ -34,6 +35,7 @@ class Setup : public QObject {
   int device() const { return device_; }
   void setDevice(int d);
   bool hasSystem() const { return installed(device_); }
+  bool tv() const;
   bool ios() const;
   Q_INVOKABLE bool installed(int d) const;
   bool downloaded() const;

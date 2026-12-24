@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 TheKit <thekit@disroot.org>
 // The devices the system can be, in the order iDroid's Device.listed gives them: one firmware build each, of which
-// only the members fwprep needs are downloaded (the device tree first).
+// only the members fwprep needs are downloaded (the device tree first). The Apple TV's is an OTA
+// update, downloaded whole.
 #pragma once
 #include <QString>
 #include <QStringList>
@@ -21,6 +22,10 @@ struct Device {
   // own, so another iPhone can join without moving anything.
   QString dir() const { return model.toLower().replace(QLatin1Char(','), QLatin1Char('-')); }
   bool mac() const { return model.startsWith(QLatin1String("MacBook")); }
+  // An Apple TV has no touchscreen: touches are its remote's keys (PanelItem::remoteTouch).
+  bool tv() const { return model.startsWith(QLatin1String("AppleTV")); }
+  // The firmware is one encrypted Apple Archive, not members of an IPSW.
+  bool ota() const { return tv(); }
   // iOS proper, with SpringBoard and iDroid's daemons: where apps (IPAs) install.
   bool ios() const { return model.startsWith(QLatin1String("iPhone")) || model.startsWith(QLatin1String("iPad")); }
 };
@@ -57,6 +62,20 @@ inline const QVector<Device>& devices() {
        {"Firmware/all_flash/DeviceTree.n207sap.im4p", "141-08453-168.dmg.aea"},
        {11'201'016'522LL, 0, 10'000'000LL, 10'000'000LL, 300'000'000LL},
        18'000'000'000LL, 39628LL + 5033164800LL},
+      // Experiments in iDroid, without sound. The shared cache is on the System volume.
+      {"AppleTV14,1", "Apple TV 4K", "tvOS", "27.3", "24K312",
+       "https://updates.cdn-apple.com/2026FallFCS/a93d10cd-4d00-446a-9de2-b795e2d4c68e/"
+       "com_apple_MobileAsset_SoftwareUpdate/"
+       "e5684ea174d0f327dbd3b8ecb297520eb0aa24f6d6d0a79facce1273800e80b3.aea",
+       {"e5684ea174d0f327dbd3b8ecb297520eb0aa24f6d6d0a79facce1273800e80b3.aea"},
+       {11'990'000'000LL, 0, 10'000'000LL, 10'000'000LL, 300'000'000LL},
+       21'000'000'000LL, 4966055936LL},
+      {"HomeAccessory17,1", "Apple HomeView", "HomeView Software", "27.3", "24V669",
+       "https://updates.cdn-apple.com/2026FallFCS/3f1c29a3-3ef4-4b35-b4fd-c3db59a4fe11/"
+       "HomeAccessory17,1,HomeAccessory17,2_27.3_24V669_Restore.ipsw",
+       {"Firmware/all_flash/DeviceTree.j490ap.im4p", "141-74088-081.dmg.aea"},
+       {13'322'605'482LL, 0, 10'000'000LL, 10'000'000LL, 300'000'000LL},
+       24'000'000'000LL, 48783LL + 7449083904LL},
   };
   return all;
 }

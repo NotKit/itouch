@@ -16,14 +16,18 @@ install it:
 
     pkcon install-local --allow-untrusted itouch.thekit_*_arm64.click
 
-The guide checks the phone, asks which device to be (iPhone 14, iPad mini 6, MacBook Air M1 or
-Apple Watch Series 9, as in iDroid) and then downloads that firmware: ~10.8 GB for the iPhone or
-iPad build with ~34 GB free, ~13.7 GB for macOS with ~42 GB free (each image is deleted once
+The guide checks the phone, asks which device to be (iPhone 14, iPad mini 6, MacBook Air M1,
+Apple Watch Series 9, Apple TV 4K or Apple HomeView, as in iDroid) and then downloads that firmware: ~10.8 GB for the iPhone or
+iPad build with ~34 GB free, ~13.7 GB for macOS with ~42 GB free, 5 GB for tvOS with ~21 GB, 7.4 GB for the HomeView with ~24 GB (each image is deleted once
 unpacked). Unpacking takes about ten minutes, and the first boot several more.
 
 macOS (an experiment, as in iDroid) draws a landscape desktop the size of the screen; on a phone
 held upright the window shows it turned a quarter clockwise. Touches work as a touchscreen, a
 hardware keyboard's keys and a scroll wheel go through as well.
+
+The Apple TV and the HomeView are experiments of iDroid's, without sound. On the TV the screen is
+the remote: swipe to move, tap to select, tap with two fingers for Back, hold for the TV button;
+arrows, Enter, Escape, Home and Space do the same on a keyboard. The HomeView takes touches.
 
 Each device keeps its own system. Settings lists them: tap one to switch to it (the running one
 powers off and the other boots, or downloads its firmware first if it has none), or, for the
@@ -64,7 +68,8 @@ above.
 Everything iTouch writes goes to `~/.local/share/itouch.thekit`. That covers the settings files
 (`no-gpu`, `no-zero-copy`, `no-camera`, `device`), `ikpanel.log`, and each device's home with its `root/`,
 `firmware/` and logs (`ikernel.log`, `gpu-host.log`, `fwprep.log`, `dns.log`, `camera.log`), named after its
-model: `iphone14-7/`, `ipad14-1/`, `macbookair10-1/`, `watch7-1/`. (iDroid keeps the iPhone's in
+model: `iphone14-7/`, `ipad14-1/`, `macbookair10-1/`, `watch7-1/`,
+`appletv14-1/`, `homeaccessory17-1/`. (iDroid keeps the iPhone's in
 its top directory; a dir per model leaves room for more of each kind.) A system installed before
 devices had homes moves into its own at the next start.
 

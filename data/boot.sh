@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Copyright (C) 2026 TheKit <thekit@disroot.org>
 #
-# Boots iOS (or the iPad's, the watch's or the Mac's system) under ikernel on Ubuntu Touch, as
+# Boots iOS (or the iPad's, the watch's, the TV's or the Mac's system) under ikernel on Ubuntu Touch, as
 # iDroid's Kernel.boot and GuestFiles.install do.
 #   boot.sh [ikernel options]    |   boot.sh stop
 #
@@ -30,6 +30,7 @@ DEVICE=${DEVICE:-iPhone14,7}
 case "$DEVICE" in
   MacBook*) KIND=mac ;;
   Watch*) KIND=watch ;;
+  AppleTV*|HomeAccessory*) KIND=tv ;;  # tvOS, a HomeView's too
   *) KIND=ios ;;
 esac
 export ITOUCH_KIND=$KIND
@@ -53,8 +54,8 @@ stop
 mkdir -p "$H" && cd "$H" || exit 1
 
 # iDroid's guest files, as its GuestFiles.install: the speaker's driver and its daemons are
-# built for iOS or for macOS, the gamepad plugin for iOS; a watch takes none.
-if [ $KIND != watch ]; then
+# built for iOS or for macOS, the gamepad plugin for iOS; a watch or a TV takes none.
+if [ $KIND = ios ] || [ $KIND = mac ]; then
   SUF=; [ $KIND = mac ] && SUF=-mac
   rm -rf "$R/Library/Audio/Plug-Ins/HAL/iDroidAudio.driver"
   mkdir -p "$R/Library/Audio/Plug-Ins/HAL" "$R/usr/libexec"
@@ -65,6 +66,8 @@ if [ $KIND != watch ]; then
     cp -r "$ASSETS/gamepad"/* "$R/System/Library/HIDPlugins/ServiceFilters/"
   fi
 fi
+# Interrupted boots can otherwise send tvOS's PreBoard into hardware recovery.
+[ $KIND = tv ] && rm -f "$R/private/var/mobile/Library/Caches/com.apple.PreBoard/BootCount"
 "$FWPREP" job -root "$R" > fwprep-job.log 2>&1 || echo "fwprep job failed"
 # The IOKit registry of this fwprep, made again where an older one made it.
 "$FWPREP" registry -root "$R" > fwprep-registry.log 2>&1 || echo "fwprep registry failed"
@@ -99,7 +102,11 @@ fi
 # The Metal driver the system loads for the GPU's accelerator (iDroid's bundle, one a kind).
 B="$ASSETS/gpu-$KIND/reims-graphics.bundle"
 [ $KIND = ios ] && B="$ASSETS/reims-graphics.bundle"
-if [ -d "$B" ]; then
+if [ $KIND = tv ]; then
+  # tvOS's is the watch's, which fwprep changes the platform of.
+  "$FWPREP" tv-graphics "$ASSETS/gpu-watch/reims-graphics.bundle" \
+    "$R/System/Library/Extensions/reims-graphics.bundle" > fwprep-tv-graphics.log 2>&1 || echo "fwprep tv-graphics failed"
+elif [ -d "$B" ]; then
   rm -rf "$R/System/Library/Extensions/reims-graphics.bundle"
   cp -r "$B" "$R/System/Library/Extensions/"
 fi

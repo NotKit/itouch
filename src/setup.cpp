@@ -91,6 +91,7 @@ bool Setup::installed(int d) const {
   return QFile::exists(paths::root(::devices()[d]) + QStringLiteral("/sbin/launchd"));
 }
 
+bool Setup::tv() const { return ::devices()[device_].tv(); }
 bool Setup::ios() const { return ::devices()[device_].ios(); }
 
 bool Setup::downloaded() const { return FirmwareDownload::downloaded(::devices()[device_]); }

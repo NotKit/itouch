@@ -27,6 +27,7 @@ Rectangle {
             id: panel
             anchors.fill: parent
             focus: !root.guide
+            remote: setup.tv
             visible: ios.connected
             onMenuRequested: menu.visible = true
         }
@@ -55,6 +56,7 @@ Rectangle {
                 color: "#8e8e93"; font.pixelSize: 14 * root.u
                 text: ios.starting || ios.connected
                     ? qsTr("A boot takes about a minute; the first one after a new system several.")
+                    : setup.tv ? qsTr("The screen will be the remote: swipe to move, tap to select, tap with two fingers for Back, hold for Home. Hold three fingers for the menu.")
                     : qsTr("Hold three fingers on the screen later for the menu.")
             }
             Btn { u: root.u; text: qsTr("Start iOS"); visible: !ios.connected && !ios.starting; onClicked: ios.start() }
@@ -73,6 +75,8 @@ Rectangle {
                 anchors.centerIn: parent
                 spacing: 14 * root.u
                 Btn { u: root.u; text: qsTr("Back to iOS"); onClicked: menu.visible = false }
+                Btn { u: root.u; text: qsTr("Back"); visible: setup.tv; onClicked: { menu.visible = false; panel.pressBack() } }
+                Btn { u: root.u; text: qsTr("Home"); visible: setup.tv; onClicked: { menu.visible = false; panel.pressHome() } }
                 Btn { u: root.u; text: qsTr("Restart iOS"); onClicked: { menu.visible = false; ios.start() } }
                 Btn { u: root.u; text: qsTr("Stop iOS"); onClicked: { menu.visible = false; ios.stop() } }
                 Btn { u: root.u; text: qsTr("Settings"); onClicked: { menu.visible = false; settings.visible = true } }

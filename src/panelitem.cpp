@@ -251,7 +251,58 @@ void PanelItem::touch(int finger, int phase, const QPointF& p) {
                             Q_ARG(float, float(n.x())), Q_ARG(float, float(n.y())));
 }
 
+void PanelItem::press(int page, int usage) {
+  for (bool down : {true, false})
+    QMetaObject::invokeMethod(s_link, "sendHidKey", Qt::QueuedConnection, Q_ARG(int, page), Q_ARG(int, usage),
+                              Q_ARG(bool, down));
+}
+void PanelItem::pressBack() { press(0x07, 0x29); }
+void PanelItem::pressHome() { press(0x0C, 0x60); }
+
+// iDroid's TvRemote: a swipe moves the focus one step, a tap selects, a hold is the TV button.
+// Directions are the picture's, which may be shown turned.
+void PanelItem::remoteStroke(const QPointF& d, qint64 ms) {
+  const QPointF p = turned() ? QPointF(d.y(), -d.x()) : d;
+  if (qMax(qAbs(p.x()), qAbs(p.y())) <= 24) return ms >= 500 ? pressHome() : press(0x07, 0x28);
+  if (qAbs(p.x()) > qAbs(p.y())) press(0x07, p.x() > 0 ? 0x4F : 0x50);
+  else press(0x07, p.y() > 0 ? 0x51 : 0x52);
+}
+
+// Two fingers tapped are Back (Ubuntu Touch has no back button), three held the menu.
+void PanelItem::remoteTouch(QTouchEvent* e) {
+  e->accept();
+  if (e->type() == QEvent::TouchCancel) {
+    remoteFingers_ = 0;
+    hold_.stop();
+    return;
+  }
+  const auto& points = e->touchPoints();
+  if (e->type() == QEvent::TouchBegin) {
+    remoteFingers_ = 0;
+    remoteMoved_ = false;
+    remoteFrom_ = points.first().pos();
+    remoteAt_ = QDateTime::currentMSecsSinceEpoch();
+  }
+  int down = 0;
+  for (const QTouchEvent::TouchPoint& tp : points) {
+    if (tp.state() != Qt::TouchPointReleased) down++;
+    if ((tp.pos() - tp.startPos()).manhattanLength() > 40) remoteMoved_ = true;
+  }
+  remoteFingers_ = qMax(remoteFingers_, points.size());
+  if (down >= 3 && !remoteMoved_) {
+    if (!hold_.isActive()) hold_.start();
+  } else {
+    hold_.stop();
+  }
+  if (e->type() != QEvent::TouchEnd) return;
+  const qint64 ms = QDateTime::currentMSecsSinceEpoch() - remoteAt_;
+  if (remoteFingers_ == 1) remoteStroke(points.first().pos() - remoteFrom_, ms);
+  else if (remoteFingers_ == 2 && !remoteMoved_ && ms < 500) pressBack();
+  remoteFingers_ = 0;
+}
+
 void PanelItem::touchEvent(QTouchEvent* e) {
+  if (remote_) return remoteTouch(e);
   if (e->type() == QEvent::TouchCancel) {
     for (int f : fingers_) touch(f, 3, QPointF());
     fingers_.clear();
@@ -291,11 +342,17 @@ void PanelItem::touchEvent(QTouchEvent* e) {
 // A mouse (a desktop test, or a pointer on a dock) is finger 0.
 void PanelItem::mousePressEvent(QMouseEvent* e) {
   forceActiveFocus();
-  touch(0, 0, e->localPos());
+  if (remote_) remoteFrom_ = e->localPos(), remoteAt_ = QDateTime::currentMSecsSinceEpoch();
+  else touch(0, 0, e->localPos());
   e->accept();
 }
-void PanelItem::mouseMoveEvent(QMouseEvent* e) { touch(0, 1, e->localPos()); }
-void PanelItem::mouseReleaseEvent(QMouseEvent* e) { touch(0, 2, e->localPos()); }
+void PanelItem::mouseMoveEvent(QMouseEvent* e) {
+  if (!remote_) touch(0, 1, e->localPos());
+}
+void PanelItem::mouseReleaseEvent(QMouseEvent* e) {
+  if (remote_) remoteStroke(e->localPos() - remoteFrom_, QDateTime::currentMSecsSinceEpoch() - remoteAt_);
+  else touch(0, 2, e->localPos());
+}
 
 // A keyboard's key, evdev's code to the HID keyboard page's usage (0: none).
 static int hidUsage(quint32 evdev) {
@@ -324,6 +381,8 @@ bool PanelItem::key(QKeyEvent* e, bool down) {
       page = 0x07;
       usage = e->nativeScanCode() > 8 ? hidUsage(e->nativeScanCode() - 8) : 0;
       if (!usage) return false;
+      if (remote_ && usage == 0x4A) page = 0x0C, usage = 0x60;       // Home: the TV button
+      else if (remote_ && usage == 0x2C) page = 0x0C, usage = 0xCD;  // Space: Play/Pause
   }
   if (e->isAutoRepeat()) return true;  // the system repeats a held key itself
   QMetaObject::invokeMethod(s_link, "sendHidKey", Qt::QueuedConnection, Q_ARG(int, page), Q_ARG(int, usage),

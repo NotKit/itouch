@@ -17,12 +17,15 @@ class QSGTexture;
 
 class PanelItem : public QQuickItem {
   Q_OBJECT
+  Q_PROPERTY(bool remote MEMBER remote_)  // an Apple TV: touches are its remote's keys
   Q_PROPERTY(bool hasFrame READ hasFrame NOTIFY hasFrameChanged)
  public:
   explicit PanelItem(QQuickItem* parent = nullptr);
   static void setLink(PanelLink* link) { s_link = link; }
   static void setDisplay(DisplaySource* d) { s_display = d; }
   bool hasFrame() const { return hasFrame_; }
+  Q_INVOKABLE void pressBack();
+  Q_INVOKABLE void pressHome();
   Q_INVOKABLE void pressSide();  // the side button: wakes a panel iOS turned off
 
  signals:
@@ -46,6 +49,9 @@ class PanelItem : public QQuickItem {
   QPointF norm(const QPointF& p) const;
   void touch(int finger, int phase, const QPointF& p);
   bool key(QKeyEvent* e, bool down);
+  void press(int page, int usage);
+  void remoteTouch(QTouchEvent* e);
+  void remoteStroke(const QPointF& d, qint64 ms);
 
   // The zero-copy display (render thread): the buffers as textures, the one shown, and the
   // ones shown before, given back once the GPU is past them.
@@ -72,6 +78,11 @@ class PanelItem : public QQuickItem {
   static DisplaySource* s_display;
   QImage pending_;
   bool hasFrame_ = false;
+  bool remote_ = false;
+  int remoteFingers_ = 0;  // the most down at once in this gesture
+  bool remoteMoved_ = false;
+  QPointF remoteFrom_;
+  qint64 remoteAt_ = 0;
   QHash<int, int> fingers_;  // Qt touch id -> finger slot
   QTimer hold_;
   // IKPANEL_STATS
