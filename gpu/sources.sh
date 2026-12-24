@@ -14,7 +14,7 @@
 #   gpu/sources.sh DIR      DIR: where iDroid goes (made if missing; an existing one is kept)
 set -eu
 IDROID_REPO=https://github.com/tiann/iDroid
-IDROID_REV=84de598348e94b9dc246fa59b4b42888b4da8d51  # v0.12.0
+IDROID_REV=6e72b03ac9772cc225ad05ea156bbb59d97615f8  # main, after v0.12.0
 MESA_KBASE_REPO=https://gitlab.com/NotKit/mesa.git
 MESA_KBASE_REV=2f7b10318d3da5338e1ab7b8a32cade83a17d566  # kbase-csf-idroid
 P=$(cd "$(dirname "$0")" && pwd)/patches

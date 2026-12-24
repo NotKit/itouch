@@ -1,8 +1,8 @@
 diff --git a/gpu/host/gpu-host.cpp b/gpu/host/gpu-host.cpp
-index ab171a8..06a43b9 100644
+index d328cd4..d30f84d 100644
 --- a/gpu/host/gpu-host.cpp
 +++ b/gpu/host/gpu-host.cpp
-@@ -100,7 +100,51 @@
+@@ -100,7 +100,57 @@
  
  #include "control_wait.hpp"
  #include "display_events.hpp"
@@ -37,6 +37,12 @@ index ab171a8..06a43b9 100644
 +  uint32_t height() const { return size_[1]; }
 +  void* window() { return size_; }  // the {width, height} the library's headless window takes
 +  int64_t display_period_ns() const { return 0; }
++  // No live refresh rate here to pace to: a swap's surface is released at once.
++  template <typename Release, typename Admit>
++  void set_release_callback(Release, void*, Admit) {}
++  bool defer_release(uint64_t, uint64_t, uint64_t) { return false; }
++  void begin_unname(uint64_t) {}
++  void end_unname(uint64_t) {}
 +  bool showing() const { return attached_ && attached_() != 0; }
 +  bool wait_until_showing(std::chrono::milliseconds) const { return showing(); }
 +  void note_presented(uint32_t, uint64_t = 0) {}
@@ -54,7 +60,7 @@ index ab171a8..06a43b9 100644
  #include "frame_hint.hpp"
  #include "frame_trace.hpp"
  #include "gpu_perf.hpp"
-@@ -733,7 +777,11 @@ class Host {
+@@ -746,7 +796,11 @@ class Host {
            break;
          }
          case gpulink::kShown: {
@@ -67,10 +73,10 @@ index ab171a8..06a43b9 100644
              break;
            }
 diff --git a/tools/fwprep/install.go b/tools/fwprep/install.go
-index f439e47..f73c3ec 100644
+index 06b0bc7..8463a2d 100644
 --- a/tools/fwprep/install.go
 +++ b/tools/fwprep/install.go
-@@ -262,6 +262,14 @@ func install(args []string) error {
+@@ -277,6 +277,14 @@ func install(args []string) error {
  	if err != nil {
  		return fmt.Errorf("system volume: %w", err)
  	}
@@ -85,7 +91,7 @@ index f439e47..f73c3ec 100644
  
  	// The OS cryptex, where the System volume's System/Cryptexes/OS points, and the shared
  	// cache in it; without one the cache is on the System volume.
-@@ -283,6 +291,7 @@ func install(args []string) error {
+@@ -300,6 +308,7 @@ func install(args []string) error {
  		if err != nil {
  			return fmt.Errorf("OS cryptex: %w", err)
  		}
@@ -93,11 +99,11 @@ index f439e47..f73c3ec 100644
  		cacheDir = filepath.Join(cryptexRoot, cryptexCache)
  		if *device == macDevice {
  			linkDir := filepath.Join(*root, "System/Cryptexes")
-@@ -316,6 +325,7 @@ func install(args []string) error {
+@@ -335,6 +344,7 @@ func install(args []string) error {
  			if err != nil {
  				return fmt.Errorf("App cryptex: %w", err)
  			}
 +			drop(fw.appCryptexImage)
  			if *device == macDevice {
  				linkDir := filepath.Join(*root, "System/Cryptexes")
- 				if err := os.MkdirAll(linkDir, 0o755); err != nil {
+ 				if err := mkdirInRoot(*root, linkDir); err != nil {

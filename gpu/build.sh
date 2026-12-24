@@ -4,7 +4,7 @@
 #
 # Builds what iTouch runs, for arm64: ikernel (iDroid's, with the Android NDK: a static
 # binary, which runs as is on Ubuntu Touch), and for glibc: fwprep (static),
-# reims-vgpu with its compile helper (Rust, --features vulkan,linux-headless), gpu-host, and
+# reims-vgpu with its compile helper (Rust, --features linux-headless), gpu-host, and
 # Mesa's Turnip on KGSL with headless WSI, and PanVK on kbase. CI and local builds both run this.
 #
 #   gpu/build.sh IDROID OUT
@@ -61,9 +61,9 @@ if want rust; then
   (cd "$RVG" &&
     rustup target add --toolchain "$(sed -n 's/^channel *= *"\(.*\)"/\1/p' rust-toolchain.toml)" $T &&
     cargo rustc --release --target $T -p reims-vgpu-c --lib --crate-type cdylib \
-      --no-default-features --features vulkan,linux-headless -- -C link-arg=-Wl,-soname,libreims_vgpu.so &&
+      --no-default-features --features linux-headless -- -C link-arg=-Wl,-soname,libreims_vgpu.so &&
     cargo build --release --target $T -p reims-vgpu-c -p reims-vgpu-vulkan \
-      --no-default-features --features reims-vgpu-c/vulkan --bin reims-vgpu-compile)
+      --no-default-features --bin reims-vgpu-compile)
   cp "$RVG/target/$T/release/libreims_vgpu_c.so" "$OUT/gpu/lib/libreims_vgpu.so"
   # Beside gpu-host: the library runs it from the executable's directory.
   cp "$RVG/target/$T/release/reims-vgpu-compile" "$OUT/gpu/bin/"

@@ -1,5 +1,5 @@
 diff --git a/kernel/bsd_net.cpp b/kernel/bsd_net.cpp
-index dce2a52d..e73d0aa7 100644
+index 33ac3f4..fa1d966 100644
 --- a/kernel/bsd_net.cpp
 +++ b/kernel/bsd_net.cpp
 @@ -56,6 +56,7 @@
@@ -10,7 +10,7 @@ index dce2a52d..e73d0aa7 100644
  
  namespace idroid::trap {
  bool net_route_fd(int fd);
-@@ -4948,7 +4949,10 @@ Sys resolve4(const uint64_t* a) {
+@@ -5099,7 +5100,10 @@ Sys resolve4(const uint64_t* a) {
    timeval tv{5, 0};
    setsockopt(fd, SOL_SOCKET, SO_SNDTIMEO, &tv, sizeof tv);
    setsockopt(fd, SOL_SOCKET, SO_RCVTIMEO, &tv, sizeof tv);
@@ -23,10 +23,10 @@ index dce2a52d..e73d0aa7 100644
    {
      // DNS resolution can block for seconds on dnsproxyd or UDP nameservers;
 diff --git a/kernel/main.cpp b/kernel/main.cpp
-index 359e2d0f..77622a44 100644
+index fbafefa..2276903 100644
 --- a/kernel/main.cpp
 +++ b/kernel/main.cpp
-@@ -51,6 +51,7 @@
+@@ -52,6 +52,7 @@
  #include "vm.h"
  
  using namespace idroid;
@@ -34,16 +34,16 @@ index 359e2d0f..77622a44 100644
  
  namespace idroid {
  char g_exe_path[1024];
-@@ -64,7 +65,7 @@ void usage() {
+@@ -65,7 +66,7 @@ void usage() {
            "usage: ikernel --root DIR [--direct-lookup] [--log trap,missing,load,vm,path] [-e KEY=VALUE]... "
-           "[--phone-display WxH@SCALE] [--dynamic-island activities|always] [--panel-port N] [--panel-socket PATH] [--audio-socket PATH] [--panel WxH[@PPI]] [--touch-rotate DEG] [--refresh HZ] [--glass-lead US] [--home-cores] [--adaptive-phase] [--no-frame-pace] [--serial SERIAL] [--sileo] [--tweaks] [--gpu SOCKET | --gpu-record FILE] [--gpu-not PROGRAM]... [--gpu-only PROGRAM]... "
+           "[--device-model MODEL] [--phone-display WxH@SCALE] [--dynamic-island activities|always] [--panel-port N] [--panel-socket PATH] [--audio-socket PATH] [--panel WxH[@PPI]] [--touch-rotate DEG] [--refresh HZ] [--glass-lead US] [--home-cores] [--adaptive-phase] [--no-frame-pace] [--serial SERIAL] [--sileo] [--tweaks] [--gpu SOCKET | --gpu-record FILE] [--gpu-not PROGRAM]... [--gpu-only PROGRAM]... "
            "[--bluetooth-socket PATH] [--carplay-bluetooth] [--carplay] [--casefold-volume PATH] "
--          "[--scratch DIR] [--pacga-trap] [--battery-socket PATH] [--torch-socket PATH] [--wifi-socket PATH] "
-+          "[--scratch DIR] [--pacga-trap] [--battery-socket PATH] [--torch-socket PATH] [--wifi-socket PATH] [--dns-socket PATH] "
+-          "[--scratch DIR] [--pacga-trap] [--rcv-spin US] [--battery-socket PATH] [--torch-socket PATH] [--wifi-socket PATH] "
++          "[--scratch DIR] [--pacga-trap] [--rcv-spin US] [--battery-socket PATH] [--torch-socket PATH] [--wifi-socket PATH] [--dns-socket PATH] "
            "[--gamepad SLOT VID PID FLAGS UUID NAME]... [--keyboard SLOT VID PID FLAGS UUID NAME]... [--mouse SLOT VID PID FLAGS UUID NAME]... "
            "[--p-cores PROGRAMS] [--e-cores PROGRAMS] "
            "[--avc-decoder] [--hevc-decoder] [--vp9-decoder] [--av1-decoder] "
-@@ -193,6 +194,7 @@ int main(int argc, char** argv) {
+@@ -196,6 +197,7 @@ int main(int argc, char** argv) {
      }
      else if (!strcmp(argv[i], "--torch-socket") && i + 1 < argc) torch_socket = argv[++i];
      else if (!strcmp(argv[i], "--wifi-socket") && i + 1 < argc) wifi_socket = argv[++i];
