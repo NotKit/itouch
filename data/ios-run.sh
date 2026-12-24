@@ -25,6 +25,11 @@ MODE=
 if [ "$KIND" = mac ]; then
   PANEL=${ITOUCH_MAC_PANEL:-1920x1080@416}
   MODE="--mode ${PANEL%@*}"
+elif [ "$KIND" != watch ]; then
+  # The panel of the identity fwprep wrote (none where it is the iPhone's, gpu-host's default).
+  MODE=$(sed -n 's/^panel_width=\([0-9][0-9]*\).*/w \1/p; s/^panel_height=\([0-9][0-9]*\).*/h \1/p' \
+    "$H/root/System/Library/Caches/idroid/identity" 2>/dev/null |
+    awk '{ v[$1] = $2 } END { if (v["w"] > 0 && v["h"] > 0) print "--mode " v["w"] "x" v["h"] }')
 fi
 # The cameras (ikcamerad.c), where boot.sh installed the provider. ikernel hides the camera from
 # iOS unless cameracaptured draws on the GPU (its preview graph is Metal).
@@ -41,6 +46,14 @@ elif [ -e /dev/mali0 ] && [ -f "$GPU/lib/libvulkan_panfrost.so" ]; then
 fi
 if [ ! -e "$D/no-gpu" ] && [ -n "$VKDRV" ] && [ -x "$GPU/bin/gpu-host" ]; then
   mkdir -p gpu/tmp
+  # Shaders another build's libreims_vgpu.so translated go (iDroid's Gpu.invalidateStaleCache);
+  # the driver's own pipeline caches stay, checked as they load.
+  CACHE=${XDG_CACHE_HOME:-$HOME/.cache}/reims-vgpu-rt
+  BUILD=$(cksum < "$GPU/lib/libreims_vgpu.so")
+  if [ "$(cat "$D/gpu-cache-build" 2>/dev/null)" != "$BUILD" ]; then
+    [ ! -d "$CACHE" ] || find "$CACHE" -mindepth 1 -maxdepth 1 ! -name 'pipelines-*' -exec rm -rf {} +
+    echo "$BUILD" > "$D/gpu-cache-build"
+  fi
   # The ICD names the driver by absolute path, which moves with every click version.
   ICD=$H/gpu/${VKDRV}_icd.json
   printf '{"file_format_version": "1.0.0", "ICD": {"library_path": "%s", "api_version": "1.4.335"}}\n' \

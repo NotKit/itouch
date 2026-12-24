@@ -57,7 +57,7 @@ above.
 | `ikbattery` | `helpers/`: sysfs to ikernel's battery link | `bin/` |
 | `ikdnsproxyd` | `helpers/`: netd's DNS protocol, answered by UT's resolver (`--dns-socket`) | `bin/` |
 | `ikcamerad` | `helpers/`: the phone's cameras over Android's Camera2 NDK (libhybris), as iDroid's camera link | `bin/` |
-| audio driver, iDroid's daemons, the camera provider (`ISP.mediacapture`), the gamepad plugin, `reims-graphics.bundle` (iOS, macOS and watchOS builds) | iDroid v0.11.0's APK (Apple-toolchain builds, `gpu/fetch-idroid.sh`) | `share/itouch/assets/` |
+| audio driver, iDroid's daemons, the camera provider (`ISP.mediacapture`), the gamepad plugin, `reims-graphics.bundle` (iOS, macOS and watchOS builds) | iDroid v0.12.0's APK (Apple-toolchain builds, `gpu/fetch-idroid.sh`) | `share/itouch/assets/` |
 | `boot.sh`, `ios-run.sh` | `data/` | `share/itouch/` |
 | `libminizip.so.1`, `libplist-2.0.so.4` | Ubuntu 24.04's (IPA archives and their `Info.plist`) | `lib/` |
 

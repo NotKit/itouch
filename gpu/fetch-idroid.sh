@@ -4,16 +4,17 @@
 #
 # Takes from iDroid's release APK what cannot be built off a Mac: the guest's pieces (the
 # audio driver, iDroid's daemons, the camera provider, the gamepad plugin, the Metal bundle the
-# system loads for the GPU, each for iOS and for macOS, and the watch's bundle; Apple-toolchain
+# system loads for the GPU, each for iOS and for macOS, and the watch's bundle, which
+# tvOS's is made of; Apple-toolchain
 # builds, ad-hoc signed). ikernel is built (gpu/build.sh); FETCH_IKERNEL=1 takes the APK's.
 # VERSION is the release of the iDroid commit in gpu/sources.sh: its reims-graphics bundle
 # speaks the wire version of the reims-vgpu that commit pins.
 #
 #   gpu/fetch-idroid.sh OUT         (IDROID_APK=FILE: an APK already downloaded)
 set -eu
-VERSION=v0.11.0
+VERSION=v0.12.0
 URL=https://github.com/tiann/iDroid/releases/download/$VERSION/iDroid-$VERSION.apk
-SHA256=27369108944b10dbbcd2ed744eb497fe0f6a691b36a92b3a4f38b01d12616e7c
+SHA256=3990d036f47aebf5391faa9812a79b5ca5a536f70c7f93c8b4c9f528ff3fada8
 mkdir -p "${1:?output dir}"
 OUT=$(cd "$1" && pwd)
 APK=${IDROID_APK:-$OUT/.iDroid-$VERSION.apk}

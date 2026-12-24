@@ -1,5 +1,5 @@
 diff --git a/gpu/host/gpu-host.cpp b/gpu/host/gpu-host.cpp
-index bdc635f..a8499cb 100644
+index ab171a8..06a43b9 100644
 --- a/gpu/host/gpu-host.cpp
 +++ b/gpu/host/gpu-host.cpp
 @@ -100,7 +100,51 @@
@@ -54,7 +54,7 @@ index bdc635f..a8499cb 100644
  #include "frame_hint.hpp"
  #include "frame_trace.hpp"
  #include "gpu_perf.hpp"
-@@ -728,7 +772,11 @@ class Host {
+@@ -733,7 +777,11 @@ class Host {
            break;
          }
          case gpulink::kShown: {
@@ -67,10 +67,10 @@ index bdc635f..a8499cb 100644
              break;
            }
 diff --git a/tools/fwprep/install.go b/tools/fwprep/install.go
-index 7ae359a..64b23fe 100644
+index f439e47..f73c3ec 100644
 --- a/tools/fwprep/install.go
 +++ b/tools/fwprep/install.go
-@@ -221,6 +221,14 @@ func install(args []string) error {
+@@ -262,6 +262,14 @@ func install(args []string) error {
  	if err != nil {
  		return fmt.Errorf("system volume: %w", err)
  	}
@@ -81,11 +81,11 @@ index 7ae359a..64b23fe 100644
 +			os.Remove(img(name) + ".key")
 +		}
 +	}
-+	drop(fw.systemImage)
++	drop(systemImage)
  
  	// The OS cryptex, where the System volume's System/Cryptexes/OS points, and the shared
  	// cache in it; without one the cache is on the System volume.
-@@ -242,6 +250,7 @@ func install(args []string) error {
+@@ -283,6 +291,7 @@ func install(args []string) error {
  		if err != nil {
  			return fmt.Errorf("OS cryptex: %w", err)
  		}
@@ -93,7 +93,7 @@ index 7ae359a..64b23fe 100644
  		cacheDir = filepath.Join(cryptexRoot, cryptexCache)
  		if *device == macDevice {
  			linkDir := filepath.Join(*root, "System/Cryptexes")
-@@ -275,6 +284,7 @@ func install(args []string) error {
+@@ -316,6 +325,7 @@ func install(args []string) error {
  			if err != nil {
  				return fmt.Errorf("App cryptex: %w", err)
  			}
